@@ -43,17 +43,15 @@ const SITE = {
   // Leeg laten = de cv-knoppen en -sectie worden niet getoond.
   cvUrl: "docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf",
 
-  // Voorbeeld van de eerste pagina, aantal pagina's en bestandsgrootte (bytes)
-  // voor de cv-sectie boven Contact. `build.mjs` leest de bytes ook automatisch.
+  // Voorbeeld van de eerste pagina en het aantal pagina's voor de cv-sectie boven Contact.
+  // Bestandsgroottes in bytes worden automatisch vanaf schijf gelezen door `build.mjs`.
   cvThumb: "docs/hoja-de-vida-p1.webp",
   cvPages: 4,
-  cvSize: 184127,
 
   // Engelse versie van het cv (leeg laten = alleen de Spaanse versie, zonder keuzeknop)
   cvEnUrl: "docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf",
   cvEnThumb: "docs/cv-english-p1.webp",
   cvEnPages: 4,
-  cvEnSize: 184430,
 
   // Taal bij eerste bezoek.
   defaultLang: "es",
@@ -140,7 +138,7 @@ const translations = {
 
     "pubs.label":       "Producción académica",
     "pubs.title":       "Investigación y <em>publicaciones</em>",
-    "pubs.intro":       "Tres libros publicados en 2025 y 2026 con la Universidad del Atlántico y la CUL, en coautoría con Graciela Esther Villamil y Hugo Hernández Palma. Seleccione un libro para leerlo.",
+    "pubs.intro":       "Tres libros publicados en 2025 y 2026 por el Sello Editorial CUL, en coautoría con Graciela Esther Villamil y Hugo Gaspar Hernández Palma. Seleccione un libro para leerlo.",
     "pubs.kicker":      "Libro",
     "pubs.read":        "Leer el libro",
     "pubs.langNote":    "",
@@ -152,6 +150,11 @@ const translations = {
     "reader.fit":       "Ver página completa",
     "reader.goto":      "Ir a la página",
     "reader.pdf":       "Descargar PDF",
+    "reader.pdfPrefix": "Descargar ",
+    "reader.pdfSuffix": "",
+    "reader.defaultTitle": "Lector de publicaciones",
+    "reader.srHint":    "Las páginas se muestran como imágenes. Use Descargar PDF para acceder al documento completo con texto seleccionable.",
+    "reader.pdfPage":   "p. PDF",
     "reader.page":      "Página",
     "reader.of":        "de",
     "reader.loading":   "Cargando página…",
@@ -175,6 +178,8 @@ const translations = {
     "contact.copy":     "Copiar",
     "contact.copied":   "Copiado",
     "contact.selected": "Seleccionado — pulse Ctrl+C",
+    "contact.selectedMac": "Seleccionado — pulse ⌘+C",
+    "contact.selectedTouch": "Seleccionado — mantenga pulsado para copiar",
     "contact.copyEmail":"Copiar correo electrónico",
     "contact.copyPhone":"Copiar número de teléfono",
     "contact.whatsapp": "WhatsApp",
@@ -260,7 +265,7 @@ const translations = {
 
     "pubs.label":       "Academic work",
     "pubs.title":       "Research and <em>publications</em>",
-    "pubs.intro":       "Three books published in 2025 and 2026 with Universidad del Atlántico and CUL, co-authored with Graciela Esther Villamil and Hugo Hernández Palma. Select a book to read it.",
+    "pubs.intro":       "Three books published in 2025 and 2026 by Sello Editorial CUL, co-authored with Graciela Esther Villamil and Hugo Gaspar Hernández Palma. Select a book to read it.",
     "pubs.kicker":      "Book",
     "pubs.read":        "Read the book",
     "pubs.langNote":    "In Spanish",
@@ -272,6 +277,11 @@ const translations = {
     "reader.fit":       "Show full page",
     "reader.goto":      "Go to page",
     "reader.pdf":       "Download PDF",
+    "reader.pdfPrefix": "Download ",
+    "reader.pdfSuffix": "",
+    "reader.defaultTitle": "Publication reader",
+    "reader.srHint":    "Pages are displayed as images. Use Download PDF for the full text-selectable PDF document.",
+    "reader.pdfPage":   "PDF p.",
     "reader.page":      "Page",
     "reader.of":        "of",
     "reader.loading":   "Loading page…",
@@ -295,6 +305,8 @@ const translations = {
     "contact.copy":     "Copy",
     "contact.copied":   "Copied",
     "contact.selected": "Selected — press Ctrl+C",
+    "contact.selectedMac": "Selected — press ⌘+C",
+    "contact.selectedTouch": "Selected — long-press to copy",
     "contact.copyEmail":"Copy email address",
     "contact.copyPhone":"Copy phone number",
     "contact.whatsapp": "WhatsApp",
@@ -340,7 +352,7 @@ const translations = {
     "hero.lede":        "Sociaal-economisch adviseur, universitair docent en onderzoeker. Ik verbind economische analyse met het managen van projecten, samenwerkingen en teams in de publieke, private en academische sector.",
     "hero.cta1":        "Bekijk ervaring",
     "hero.cta2":        "Contact opnemen",
-    "hero.cv":          "Cv downloaden",
+    "hero.cv":          "Engelstalig cv downloaden",
     "cv.label":         "Cv",
     "cv.title":         "Benieuwd naar <em>mijn volledige profiel</em>?",
     "cv.desc":          "Download mijn cv als PDF, in het Engels of Spaans: opleiding, ervaring, publicaties en cursussen, klaar om te printen of te delen met uw selectiecommissie.",
@@ -380,7 +392,7 @@ const translations = {
 
     "pubs.label":       "Academisch werk",
     "pubs.title":       "Onderzoek en <em>publicaties</em>",
-    "pubs.intro":       "Drie boeken, verschenen in 2025 en 2026 bij de Universidad del Atlántico en de CUL, geschreven met Graciela Esther Villamil en Hugo Hernández Palma. Klik op een boek om het te lezen.",
+    "pubs.intro":       "Drie boeken, verschenen in 2025 en 2026 bij Sello Editorial CUL, geschreven met Graciela Esther Villamil en Hugo Gaspar Hernández Palma. Klik op een boek om het te lezen.",
     "pubs.kicker":      "Boek",
     "pubs.read":        "Lees het boek",
     "pubs.langNote":    "In het Spaans",
@@ -392,6 +404,11 @@ const translations = {
     "reader.fit":       "Hele pagina tonen",
     "reader.goto":      "Ga naar pagina",
     "reader.pdf":       "PDF downloaden",
+    "reader.pdfPrefix": "",
+    "reader.pdfSuffix": " downloaden",
+    "reader.defaultTitle": "Publicatielezer",
+    "reader.srHint":    "Pagina's worden als afbeelding getoond. Gebruik PDF downloaden voor de volledige versie met selecteerbare tekst.",
+    "reader.pdfPage":   "PDF-p.",
     "reader.page":      "Pagina",
     "reader.of":        "van",
     "reader.loading":   "Pagina laden…",
@@ -415,6 +432,8 @@ const translations = {
     "contact.copy":     "Kopiëren",
     "contact.copied":   "Gekopieerd",
     "contact.selected": "Geselecteerd — druk op Ctrl+C",
+    "contact.selectedMac": "Geselecteerd — druk op ⌘+C",
+    "contact.selectedTouch": "Geselecteerd — houd ingedrukt om te kopiëren",
     "contact.copyEmail":"E-mailadres kopiëren",
     "contact.copyPhone":"Telefoonnummer kopiëren",
     "contact.whatsapp": "WhatsApp",
@@ -678,10 +697,13 @@ const experience = [
 // subtitle = ondertitel, alleen in het Spaans onder het boek getoond.
 // translated = volledige vertaalde titel, alleen in EN en NL onder het boek.
 // summary = korte toelichting in één zin.
-// folder + pages = de bladerbare pagina's in libros/<folder>/01.webp, 02.webp, …
-// pdf + pdfSize = volledig boek voor de downloadknop (zie SITE.bookDownloads).
+// officialPages = officieel aantal pagina's (colofon/PDF); pages = aantal leesbeelden in libros/<folder>/.
+// skippedPdfPages = overgeslagen blanco PDF-pagina's (voor paginamapping in de lezer).
+// publisher = uitgever volgens colofon; affiliation = institutionele affiliatie van de auteurs.
+// authors = exacte auteursvolgorde volgens het colofon.
 const publications = [
   {
+    id: "libro-estrategias",
     title: "Estrategias para el Fortalecimiento del Bienestar Educativo",
     subtitle: "Diagnóstico, acompañamiento y formación integral en la educación superior",
     translated: {
@@ -694,14 +716,17 @@ const publications = [
       nl: "Strategieën voor diagnose, begeleiding en studentenwelzijn in het hoger onderwijs."
     },
     year: "2026",
-    publisher: "Sello Editorial CUL · Universidad del Atlántico",
+    publisher: "Sello Editorial CUL",
+    affiliation: "Universidad del Atlántico",
+    authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-8-0",
     folder: "estrategias-2026",
+    officialPages: 41,
     pages: 41,
-    pdf: "libros/estrategias-bienestar-educativo-2026.pdf",
-    pdfSize: 18410959
+    pdf: "libros/estrategias-bienestar-educativo-2026.pdf"
   },
   {
+    id: "libro-sinergias",
     title: "Sinergias de Innovación Abierta",
     subtitle: "Acciones estratégicas desde la ciencia y la tecnología para el emprendimiento",
     translated: {
@@ -709,19 +734,22 @@ const publications = [
       nl: "Synergieën van open innovatie: strategische acties vanuit wetenschap en technologie voor ondernemerschap"
     },
     summary: {
-      es: "Modelos de innovación abierta y social aplicados al desarrollo territorial y el emprendimiento en el Caribe colombiano.",
-      en: "Open and social innovation models applied to territorial development and entrepreneurship in the Colombian Caribbean.",
-      nl: "Modellen van open en sociale innovatie voor regionale ontwikkeling en ondernemerschap in het Colombiaanse Caribisch gebied."
+      es: "Analiza cómo la innovación abierta y social impulsan el turismo deportivo y los emprendimientos turísticos rurales en el Caribe colombiano.",
+      en: "Explores how open and social innovation support sports tourism and rural tourism entrepreneurship in the Colombian Caribbean.",
+      nl: "Onderzoekt hoe open en sociale innovatie sporttoerisme en plattelandstoerisme in het Caribische deel van Colombia ondersteunen."
     },
     year: "2026",
-    publisher: "Sello Editorial CUL · Universidad del Atlántico",
+    publisher: "Sello Editorial CUL",
+    affiliation: "Universidad del Atlántico",
+    authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-9-7",
     folder: "sinergias-2026",
+    officialPages: 32,
     pages: 32,
-    pdf: "libros/sinergias-innovacion-abierta-2026.pdf",
-    pdfSize: 20295797
+    pdf: "libros/sinergias-innovacion-abierta-2026.pdf"
   },
   {
+    id: "libro-costos",
     title: "Fundamentos y Clasificación de Costos en la Producción Textil para el Sector Salud",
     translated: {
       en: "Cost Fundamentals and Classification in Textile Production for the Health Sector",
@@ -733,12 +761,15 @@ const publications = [
       nl: "Technische analyse en classificatie van kostenstructuren in textielproductie voor de zorgsector."
     },
     year: "2025",
-    publisher: "Sello Editorial CUL · Universidad del Atlántico",
+    publisher: "Sello Editorial CUL",
+    affiliation: "Universidad del Atlántico",
+    authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-5-9",
     folder: "costos",
+    officialPages: 58,
     pages: 52,
-    pdf: "libros/costos-produccion-textil-salud.pdf",
-    pdfSize: 686346
+    skippedPdfPages: [2, 6, 8, 12, 54, 58],
+    pdf: "libros/costos-produccion-textil-salud.pdf"
   }
 ];
 

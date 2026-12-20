@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-base="/">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <title>Página no encontrada · Angie Paola Ruiz Tapias</title>
-<script>try{var r=document.documentElement,t=localStorage.getItem('ar-portfolio-theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);addEventListener('DOMContentLoaded',function(){var l=localStorage.getItem('ar-portfolio-lang'),p=location.pathname,a=document.getElementById('homeLink');if(p.indexOf('/en')===0)l='en';else if(p.indexOf('/nl')===0)l='nl';if(a){if(l==='en'){a.href='/en/';a.textContent='Back to home';}else if(l==='nl'){a.href='/nl/';a.textContent='Naar de startpagina';}}});}catch(e){}</script>
+<script>(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\.github\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\//,'');var l=sl;if(/^en(\/|$)/.test(rel))l='en';else if(/^nl(\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink');if(l==='en'){document.title='Page not found · Angie Paola Ruiz Tapias';if(h)h.innerHTML='This page <em>does not exist</em>';if(a){a.href=base+'en/';a.textContent='Back to home';}}else if(l==='nl'){document.title='Pagina niet gevonden · Angie Paola Ruiz Tapias';if(h)h.innerHTML='Deze pagina <em>bestaat niet</em>';if(a){a.href=base+'nl/';a.textContent='Naar de startpagina';}}else if(a){a.href=base;}});})();</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>

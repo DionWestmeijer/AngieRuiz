@@ -4,26 +4,34 @@
  *  BUILD SCRIPT — portfolio Angie Paola Ruiz Tapias
  * ================================================================
  *
- *  Gebruik: `node build.mjs`
+ *  Vereist: Node.js 20+
  *
- *  Genereert vanuit translations.js, styles.css en app.js:
- *    - index.html      (Spaans — /)
- *    - en/index.html   (Engels — /en/)
- *    - nl/index.html   (Nederlands — /nl/)
- *    - 404.html        (Drietalige foutpagina)
- *    - sitemap.xml     (Volledige hreflang-sitemap)
- *    - _headers        (Beveiligingsheaders met exacte CSP-hashes + caching)
+ *  Gebruik:
+ *    node build.mjs                           Genereer productiebestanden in de root (/)
+ *    node build.mjs --check                   Valideer alle media + controleer of output actueel is
+ *    node build.mjs --out=dist --base=/Pad/   Bouw schone publicatiemap (zonder build.mjs/README)
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const LANGS = ['es', 'en', 'nl'];
 
+// Parse CLI-opties
+const args = process.argv.slice(2);
+const CHECK_ONLY = args.includes('--check');
+const outArg = args.find((a) => a.startsWith('--out='));
+const baseArg = args.find((a) => a.startsWith('--base='));
+const OUT_DIR = outArg ? path.resolve(ROOT, outArg.slice(6)) : ROOT;
+const RAW_BASE = baseArg ? baseArg.slice(7) : '/';
+const SITE_BASE = '/' + RAW_BASE.replace(/^\/+|\/+$/g, '') + (RAW_BASE.replace(/^\/+|\/+$/g, '') ? '/' : '');
+
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).isFile();
 const hash8 = (rel) =>
   crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex').slice(0, 8);
 const sha256B64 = (str) => crypto.createHash('sha256').update(str, 'utf8').digest('base64');
@@ -36,6 +44,11 @@ const fileSize = (rel) => {
 };
 
 // Laad translations.js als enige bron van waarheid
+if (!exists('translations.js') || !exists('styles.css') || !exists('app.js')) {
+  console.error('FOUT: Verplichte bronbestanden (translations.js, styles.css, app.js) ontbreken.');
+  process.exit(1);
+}
+
 const trSource = read('translations.js');
 const data = new Function(
   trSource +
@@ -45,10 +58,101 @@ const data = new Function(
 const { SITE, translations, expertise, experience, publications, publicationNotes, education, additionalEducation, courses } = data;
 const SITE_URL = (SITE.siteUrl || 'https://angieruizconsulting.com').replace(/\/+$/, '');
 
-// Automatisch actuele bestandsgroottes vanaf schijf gebruiken
-const actualCvSize = SITE.cvUrl ? fileSize(SITE.cvUrl) || SITE.cvSize : 0;
-const actualCvEnSize = SITE.cvEnUrl ? fileSize(SITE.cvEnUrl) || SITE.cvEnSize : 0;
-const pubSizes = publications.map((p) => (p.pdf ? fileSize(p.pdf) || p.pdfSize || 0 : 0));
+// ── 1. STRICTE VALIDATIE VAN ALLE BESTANDEN, REEKSEN EN VERTALINGEN ──
+const validationErrors = [];
+function requireFile(rel, ctx) {
+  if (!exists(rel)) validationErrors.push(`Ontbrekend bestand (${ctx}): ${rel}`);
+}
+
+for (const f of [
+  'favicon.svg',
+  'apple-touch-icon.png',
+  'robots.txt',
+  'fonts/bodoni-moda.woff2',
+  'fonts/bodoni-moda-italic.woff2',
+  'fonts/instrument-sans.woff2',
+  'fonts/instrument-sans-italic.woff2',
+  'fonts/OFL.txt',
+  'images/angie-retrato.jpg',
+  'images/angie-retrato-480.webp',
+  'images/angie-retrato-720.webp',
+  'images/angie-retrato-1080.webp',
+  'images/angie-auditorio.jpg',
+  'images/angie-auditorio-480.webp',
+  'images/angie-auditorio-720.webp',
+  'images/angie-auditorio-1080.webp',
+]) {
+  requireFile(f, 'basisasset');
+}
+
+for (const l of LANGS) {
+  const ogImg = translations[l] && translations[l]['meta.ogImage'];
+  if (!ogImg) validationErrors.push(`Ontbrekende meta.ogImage voor taal ${l}`);
+  else requireFile(ogImg, `og-image (${l})`);
+}
+
+// Controleer dat alle talen exact dezelfde vertaalsleutels hebben
+const baseKeys = Object.keys(translations.es || {}).sort();
+for (const l of ['en', 'nl']) {
+  const keys = Object.keys(translations[l] || {}).sort();
+  const missing = baseKeys.filter((k) => !keys.includes(k));
+  const extra = keys.filter((k) => !baseKeys.includes(k));
+  if (missing.length) validationErrors.push(`Taal ${l} mist sleutels: ${missing.join(', ')}`);
+  if (extra.length) validationErrors.push(`Taal ${l} heeft extra sleutels: ${extra.join(', ')}`);
+}
+
+// Controleer cv's en miniaturen
+if (SITE.cvUrl) requireFile(SITE.cvUrl, 'Spaans cv');
+if (SITE.cvThumb) requireFile(SITE.cvThumb, 'Spaanse cv-miniatuur');
+if (SITE.cvEnUrl) requireFile(SITE.cvEnUrl, 'Engels cv');
+if (SITE.cvEnThumb) requireFile(SITE.cvEnThumb, 'Engelse cv-miniatuur');
+
+// Controleer alle boeken, PDF's en volledige paginareeksen (01.webp .. NN.webp)
+for (const [idx, pub] of publications.entries()) {
+  if (SITE.bookDownloads && pub.pdf) requireFile(pub.pdf, `boek-PDF #${idx + 1}`);
+  if (pub.folder && pub.pages) {
+    for (let p = 1; p <= pub.pages; p++) {
+      const fn = `libros/${pub.folder}/${String(p).padStart(2, '0')}.webp`;
+      requireFile(fn, `boekpagina ${pub.folder}`);
+    }
+    const dirPath = path.join(ROOT, 'libros', pub.folder);
+    if (fs.existsSync(dirPath)) {
+      const actual = fs.readdirSync(dirPath).filter((f) => f.endsWith('.webp')).length;
+      if (actual !== pub.pages) {
+        validationErrors.push(`Map libros/${pub.folder} bevat ${actual} WebP-bestanden, maar translations.js vermeldt ${pub.pages}.`);
+      }
+    }
+  }
+}
+
+if (validationErrors.length) {
+  console.error('BUILD AFGEBROKEN — validatiefouten:\n' + validationErrors.map((e) => `  - ${e}`).join('\n'));
+  process.exit(1);
+}
+
+// Actuele bestandsgroottes vanaf schijf (enige waarheid voor HTML-output)
+const actualCvSize = SITE.cvUrl ? fileSize(SITE.cvUrl) : 0;
+const actualCvEnSize = SITE.cvEnUrl ? fileSize(SITE.cvEnUrl) : 0;
+const pubSizes = publications.map((p) => (p.pdf ? fileSize(p.pdf) : 0));
+
+// Deterministische lastmod-datum uit git (wijzigt alleen bij echte bronwijzigingen)
+function getLastMod() {
+  try {
+    const out = execFileSync(
+      'git',
+      ['log', '-1', '--format=%cs', '--', 'translations.js', 'styles.css', 'app.js', 'build.mjs'],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }
+    )
+      .toString('utf8')
+      .trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) return out;
+  } catch {}
+  const maxMtime = Math.max(
+    ...['translations.js', 'styles.css', 'app.js', 'build.mjs'].map((f) => fs.statSync(path.join(ROOT, f)).mtimeMs)
+  );
+  return new Date(maxMtime).toISOString().slice(0, 10);
+}
+const LAST_MOD = getLastMod();
 
 // Cache-busting versies
 const vCss = hash8('styles.css');
@@ -64,6 +168,7 @@ const ICONS = {
   marketing: '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M18.6 6.5a7.5 7.5 0 0 1 0 11"/>',
 };
 const COVERS = ['var(--cover-1)', 'var(--cover-2)', 'var(--cover-3)'];
+const LANG_NATIVE = { es: 'Español', en: 'English', nl: 'Nederlands' };
 
 function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -71,45 +176,54 @@ function esc(s) {
 function svg(paths, sw = 1.5) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
+// Decimale SI-eenheden (1000 bytes = 1 KB, 1.000.000 bytes = 1 MB)
 function formatBytes(bytes, lang) {
   if (!bytes) return '';
-  const kb = bytes / 1024;
-  if (kb < 1000) return `${Math.max(1, Math.round(kb))} KB`;
-  const mb = kb / 1024;
-  return `${mb.toLocaleString(lang, { maximumFractionDigits: mb >= 10 ? 0 : 1 })} MB`;
+  if (bytes < 1000000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  return `${(bytes / 1000000).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`;
 }
 function pageUrlFor(lang) {
   return lang === 'es' ? `${SITE_URL}/` : `${SITE_URL}/${lang}/`;
 }
 
-// Klein synchroon init-script in <head> (wordt via exacte SHA-256 hash toegestaan in CSP)
+// Synchroon startscript in <head>:
+// 1) verwijdert .no-js en past direct het opgeslagen thema toe
+// 2) taalkeuze-volgorde op web: expliciete ?lang= (alleen voor dit bezoek, behoudt overige query-params),
+//    daarna opgeslagen voorkeur in localStorage (op / bij extern/direct bezoek),
+//    daarna browsertaal (navigator.languages) bij eerste bezoek zonder voorkeur
+// 3) zoekmachines/crawlers worden nooit omgeleid
 const HEAD_INIT_SCRIPT =
-  "(function(){var r=document.documentElement,t,sl,sy;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',q=null;try{q=new URLSearchParams(location.search).get('lang');}catch(e){}var go=function(l){location.replace((b+(l==='es'?(b?'':'./'):l+'/'))+location.hash);};if(q==='es'||q==='en'||q==='nl'){try{localStorage.setItem('ar-portfolio-lang',q);}catch(e){}if(q!==r.lang)go(q);}else if(r.lang==='es'&&!sl&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed/i.test(navigator.userAgent)){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();";
+  "(function(){var r=document.documentElement,t,sl,sy;r.classList.remove('no-js');try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',sp=null,q=null;try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}var go=function(l){var u=b+(l==='es'?(b?'':'./'):l+'/');if(sp){sp.delete('lang');var qs=sp.toString();if(qs)u+='?'+qs;}location.replace(u+location.hash);};if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed/i.test(navigator.userAgent)){if(sl==='en'||sl==='nl'){go(sl);}else if(!sl){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();";
 
-const ERR404_INIT_SCRIPT =
-  "try{var r=document.documentElement,t=localStorage.getItem('ar-portfolio-theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);addEventListener('DOMContentLoaded',function(){var l=localStorage.getItem('ar-portfolio-lang'),p=location.pathname,a=document.getElementById('homeLink');if(p.indexOf('/en')===0)l='en';else if(p.indexOf('/nl')===0)l='nl';if(a){if(l==='en'){a.href='/en/';a.textContent='Back to home';}else if(l==='nl'){a.href='/nl/';a.textContent='Naar de startpagina';}}});}catch(e){}";
+// 404-startscript: ondersteunt zowel root (/) als GitHub Pages-subpad (/AngieRuiz/)
+// via data-base op <html> (zodat de CSP-script-hash op elke host identiek blijft),
+// herkent uitsluitend volledige taalsegmenten (/en/ of /nl/, dus niet /enlace-roto)
+// en zet <html lang>, paginatitel, kop en teruglink in de juiste taal.
+const ERR_INIT_SCRIPT =
+  "(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\\.github\\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\\//,'');var l=sl;if(/^en(\\/|$)/.test(rel))l='en';else if(/^nl(\\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink');if(l==='en'){document.title='Page not found · Angie Paola Ruiz Tapias';if(h)h.innerHTML='This page <em>does not exist</em>';if(a){a.href=base+'en/';a.textContent='Back to home';}}else if(l==='nl'){document.title='Pagina niet gevonden · Angie Paola Ruiz Tapias';if(h)h.innerHTML='Deze pagina <em>bestaat niet</em>';if(a){a.href=base+'nl/';a.textContent='Naar de startpagina';}}else if(a){a.href=base;}});})();";
 
 function buildJsonLd(lang, t) {
   const url = pageUrlFor(lang);
   const sameAs = [SITE.linkedinUrl, SITE.instagramUrl, SITE.blogUrl, SITE.orcidUrl].filter(Boolean);
-  const booksGraph = publications.map((b, i) => ({
-    '@type': 'Book',
-    '@id': `${SITE_URL}/#book-${i + 1}`,
-    name: b.title,
-    ...(b.subtitle ? { alternativeHeadline: b.subtitle } : {}),
-    isbn: b.isbn,
-    datePublished: b.year,
-    inLanguage: 'es',
-    numberOfPages: b.pages,
-    bookFormat: 'https://schema.org/EBook',
-    publisher: { '@type': 'Organization', name: b.publisher },
-    author: [
-      { '@id': `${SITE_URL}/#angie` },
-      { '@type': 'Person', name: 'Graciela Esther Villamil' },
-      { '@type': 'Person', name: 'Hugo Gaspar Hernández Palma' },
-    ],
-    url: `${url}#publicaciones`,
-  }));
+  const booksGraph = publications.map((b, i) => {
+    const authors = (b.authors || [SITE.authorName]).map((name) =>
+      name === SITE.authorName ? { '@id': `${SITE_URL}/#angie` } : { '@type': 'Person', name }
+    );
+    return {
+      '@type': 'Book',
+      '@id': `${SITE_URL}/#${b.id || `book-${i + 1}`}`,
+      name: b.title,
+      ...(b.subtitle ? { alternativeHeadline: b.subtitle } : {}),
+      isbn: b.isbn,
+      datePublished: b.year,
+      inLanguage: 'es',
+      numberOfPages: b.officialPages || b.pages,
+      bookFormat: 'https://schema.org/EBook',
+      publisher: { '@type': 'Organization', name: b.publisher },
+      author: authors,
+      url: `${url}#${b.id || `book-${i + 1}`}`,
+    };
+  });
 
   const ld = {
     '@context': 'https://schema.org',
@@ -161,6 +275,9 @@ function buildPage(lang) {
   const altLocales = LANGS.filter((l) => l !== lang).map((l) => translations[l]['meta.locale']);
   const newTabSr = `<span class="sr-only"> (<span data-i18n="a11y.newTab">${esc(t('a11y.newTab'))}</span>)</span>`;
 
+  // Relatieve taallinks (werken op /, /AngieRuiz/, én zonder JavaScript)
+  const relLangHref = (target) => base + (target === 'es' ? (base ? '' : './') : `${target}/`);
+
   // Blog-link met taalparameter
   let blogHref = SITE.blogUrl || '';
   if (blogHref) {
@@ -175,14 +292,25 @@ function buildPage(lang) {
   const waHref = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t('contact.waText'))}`;
   const phoneDisplayNbsp = esc(SITE.phoneDisplay).replace(/ /g, '&nbsp;');
 
-  // Standaard cv voor deze taal (ES bij es, EN bij en/nl)
+  // Cv-gegevens (beide versies krijgen echte links + data-attributen voor werking zonder translations.js)
   const hasCv = Boolean(SITE.cvUrl || SITE.cvEnUrl);
   const hasBothCvs = Boolean(SITE.cvUrl && SITE.cvEnUrl);
   const cvKey = lang === 'es' ? (SITE.cvUrl ? 'es' : 'en') : SITE.cvEnUrl ? 'en' : 'es';
-  const activeCv =
-    cvKey === 'es'
-      ? { url: a(SITE.cvUrl), thumb: a(SITE.cvThumb), pages: SITE.cvPages, size: actualCvSize, file: 'Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf' }
-      : { url: a(SITE.cvEnUrl), thumb: a(SITE.cvEnThumb), pages: SITE.cvEnPages, size: actualCvEnSize, file: 'CV-Angie-Paola-Ruiz-Tapias-English.pdf' };
+  const cvEs = {
+    url: a(SITE.cvUrl),
+    thumb: a(SITE.cvThumb),
+    pages: SITE.cvPages,
+    size: actualCvSize,
+    file: 'Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf',
+  };
+  const cvEn = {
+    url: a(SITE.cvEnUrl),
+    thumb: a(SITE.cvEnThumb),
+    pages: SITE.cvEnPages,
+    size: actualCvEnSize,
+    file: 'CV-Angie-Paola-Ruiz-Tapias-English.pdf',
+  };
+  const activeCv = cvKey === 'es' ? cvEs : cvEn;
 
   const cvMetaItems = ['PDF'];
   if (activeCv.pages) cvMetaItems.push(`${activeCv.pages} ${t(activeCv.pages === 1 ? 'cv.page' : 'cv.pages')}`);
@@ -219,14 +347,31 @@ function buildPage(lang) {
       const sum = b.summary && L(b.summary) ? `<p class="book-summary">${esc(L(b.summary))}</p>` : '';
       const kicker = `${t('pubs.kicker')}${b.year ? ` · ${b.year}` : ''}`;
       const cover = `<span class="book-cover" style="--cover:${COVERS[i % COVERS.length]}"><span class="book-kicker">${esc(kicker)}</span><span class="book-title" lang="es">${esc(b.title)}</span><span class="book-pub">${esc(b.publisher)}</span></span>`;
+      const canPdf = Boolean(SITE.bookDownloads && b.pdf);
+      const bookId = b.id || `libro-${i + 1}`;
+      const bookHref = canPdf ? a(b.pdf) : `#${bookId}`;
+      const dataAttrs = [
+        `data-book="${i}"`,
+        `data-folder="${esc(b.folder || '')}"`,
+        `data-pages="${esc(b.pages || 0)}"`,
+        `data-official-pages="${esc(b.officialPages || b.pages || 0)}"`,
+        b.skippedPdfPages ? `data-skipped-pages="${esc(b.skippedPdfPages.join(','))}"` : '',
+        canPdf ? `data-pdf="${esc(b.pdf)}" data-pdf-size="${esc(pubSizes[i])}"` : '',
+        `data-title="${esc(b.title)}"`,
+        `data-year="${esc(b.year || '')}"`,
+        `data-isbn="${esc(b.isbn || '')}"`,
+      ]
+        .filter(Boolean)
+        .join(' ');
       const inner = readable
-        ? `<button type="button" class="book-open" data-book="${i}">${cover}<span class="book-cta">${esc(t('pubs.read'))}${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7)}</span></button>`
+        ? `<a class="book-open" href="${esc(bookHref)}" ${dataAttrs}>${cover}<span class="book-cta">${esc(t('pubs.read'))}${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7)}</span></a>`
         : `<div class="book-static">${cover}</div>`;
+      const displayPages = b.officialPages || b.pages;
       const metaParts = [];
       if (b.isbn) metaParts.push(`ISBN ${esc(b.isbn)}`);
-      if (b.pages) metaParts.push(esc(`${b.pages} ${t('pubs.pages')}`));
+      if (displayPages) metaParts.push(esc(`${displayPages} ${t('pubs.pages')}`));
       const metaHtml = metaParts.join(' · ') + (langNote ? ` <span class="book-lang-tag">${esc(langNote)}</span>` : '');
-      return `<article class="book reveal" style="--i:${i}">${inner}${tr}${sum}${metaHtml ? `<p class="book-isbn">${metaHtml}</p>` : ''}</article>`;
+      return `<article class="book reveal" id="${esc(bookId)}" style="--i:${i}">${inner}${tr}${sum}${metaHtml ? `<p class="book-isbn">${metaHtml}</p>` : ''}</article>`;
     })
     .join('');
 
@@ -259,9 +404,10 @@ function buildPage(lang) {
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
 
   const bookCount = publications.length;
+  const cvPageWord = t(activeCv.pages === 1 ? 'cv.page' : 'cv.pages');
 
   return `<!DOCTYPE html>
-<html lang="${lang}" data-base="${base}">
+<html lang="${lang}" class="no-js" data-base="${base}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -306,7 +452,7 @@ ${buildJsonLd(lang, t)}
 <link rel="preload" href="${a('fonts/instrument-sans.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" type="image/webp" fetchpriority="high"
       imagesrcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w"
-      imagesizes="(max-width:600px) min(68vw,300px), (max-width:980px) min(62vw,400px), 470px">
+      imagesizes="(max-width:600px) min(56vw,236px), (max-width:980px) min(58vw,360px), 470px">
 
 <link rel="stylesheet" href="${a(`styles.css?v=${vCss}`)}">
 </head>
@@ -332,27 +478,30 @@ ${buildJsonLd(lang, t)}
       <a class="nav-ext" href="${esc(blogHref)}" data-blog data-blog-wrap target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(2)}${newTabSr}</a>
     </nav>
     <div class="lang" role="group" aria-label="${esc(t('nav.lang'))}" data-i18n-attr="aria-label:nav.lang">
-      <button type="button" id="lang-es" data-lang="es" aria-pressed="${lang === 'es'}">ES</button>
-      <button type="button" id="lang-en" data-lang="en" aria-pressed="${lang === 'en'}">EN</button>
-      <button type="button" id="lang-nl" data-lang="nl" aria-pressed="${lang === 'nl'}">NL</button>
+      ${LANGS.map(
+        (code) =>
+          `<a id="lang-${code}" href="${esc(relLangHref(code))}" hreflang="${code}" lang="${code}" data-lang="${code}" aria-label="${LANG_NATIVE[code]}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
+      ).join('\n      ')}
     </div>
     <button type="button" class="theme-btn" id="themeBtn" aria-label="${esc(t('theme.toDark'))}">
       <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/></svg>
     </button>
-    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="${esc(t('nav.menu'))}" data-i18n-attr="aria-label:nav.menu">
+    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="${esc(t('nav.menu'))}" data-label-open="${esc(t('nav.menu'))}" data-label-close="${esc(t('nav.menuClose'))}" data-i18n-attr="aria-label:nav.menu">
       <span class="bars" aria-hidden="true"><span></span><span></span></span>
     </button>
   </div>
 </header>
 
 <nav class="mobile-nav" id="mobileNav" aria-hidden="true" inert aria-label="${esc(t('nav.mobile'))}" data-i18n-attr="aria-label:nav.mobile">
-  <a href="#perfil" style="--i:0" data-i18n="nav.profile">${esc(t('nav.profile'))}</a>
-  <a href="#trayectoria" style="--i:1" data-i18n="nav.career">${esc(t('nav.career'))}</a>
-  <a href="#publicaciones" style="--i:2" data-i18n="nav.pubs">${esc(t('nav.pubs'))}</a>
-  <a href="#formacion" style="--i:3" data-i18n="nav.edu">${esc(t('nav.edu'))}</a>
-  <a href="#contacto" style="--i:4" data-i18n="nav.contact">${esc(t('nav.contact'))}</a>
-  <a class="nav-ext" href="${esc(blogHref)}" style="--i:5" data-blog data-blog-wrap target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(1.5)}${newTabSr}</a>
+  <div class="mobile-nav-list">
+    <a href="#perfil" style="--i:0" data-i18n="nav.profile">${esc(t('nav.profile'))}</a>
+    <a href="#trayectoria" style="--i:1" data-i18n="nav.career">${esc(t('nav.career'))}</a>
+    <a href="#publicaciones" style="--i:2" data-i18n="nav.pubs">${esc(t('nav.pubs'))}</a>
+    <a href="#formacion" style="--i:3" data-i18n="nav.edu">${esc(t('nav.edu'))}</a>
+    <a href="#contacto" style="--i:4" data-i18n="nav.contact">${esc(t('nav.contact'))}</a>
+    <a class="nav-ext" href="${esc(blogHref)}" style="--i:5" data-blog data-blog-wrap target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(1.5)}${newTabSr}</a>
+  </div>
 </nav>
 
 <main id="inicio">
@@ -384,7 +533,7 @@ ${buildJsonLd(lang, t)}
       <div class="arch">
         <div class="arch-media" data-parallax=".07">
           <picture>
-            <source type="image/webp" sizes="(max-width:600px) min(68vw,300px), (max-width:980px) min(62vw,400px), 470px"
+            <source type="image/webp" sizes="(max-width:600px) min(56vw,236px), (max-width:980px) min(58vw,360px), 470px"
                     srcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w">
             <img src="${a('images/angie-retrato.jpg')}" width="1080" height="1440" fetchpriority="high" decoding="async"
                  alt="${esc(t('hero.alt'))}" data-i18n-attr="alt:hero.alt">
@@ -512,8 +661,8 @@ ${buildJsonLd(lang, t)}
         <h2 class="section-title reveal" id="cvTitle" data-i18n="cv.title">${t('cv.title')}</h2>
         <p class="section-intro reveal" data-i18n="cv.desc">${esc(t('cv.desc'))}</p>
         <div class="cv-switch reveal" id="cvSwitch" role="group" aria-label="${esc(t('cv.version'))}" data-i18n-attr="aria-label:cv.version"${hasBothCvs ? '' : ' hidden'}>
-          <button type="button" data-cv="es" lang="es" aria-pressed="${cvKey === 'es'}">Español</button>
-          <button type="button" data-cv="en" lang="en" aria-pressed="${cvKey === 'en'}">English</button>
+          <a href="${esc(cvEs.url)}" data-cv="es" lang="es" data-cv-thumb="${esc(cvEs.thumb)}" data-cv-pages="${cvEs.pages}" data-cv-size="${cvEs.size}" data-cv-file="${esc(cvEs.file)}" data-cv-pageword="${esc(cvPageWord)}"${cvKey === 'es' ? ' aria-current="true"' : ''}>Español</a>
+          <a href="${esc(cvEn.url)}" data-cv="en" lang="en" data-cv-thumb="${esc(cvEn.thumb)}" data-cv-pages="${cvEn.pages}" data-cv-size="${cvEn.size}" data-cv-file="${esc(cvEn.file)}" data-cv-pageword="${esc(cvPageWord)}"${cvKey === 'en' ? ' aria-current="true"' : ''}>English</a>
         </div>
         <ul class="cv-meta reveal" id="cvMeta">${cvMetaItems.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
         <div class="cv-actions reveal">
@@ -553,14 +702,14 @@ ${buildJsonLd(lang, t)}
           <span class="c-label" data-i18n="contact.email">${esc(t('contact.email'))}</span>
           <a class="c-value" id="cEmail" href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>
           <span class="c-actions">
-            <button type="button" class="pill" data-copy="${esc(SITE.email)}" data-target="cEmail" aria-label="${esc(t('contact.copyEmail'))}" data-i18n-attr="aria-label:contact.copyEmail"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
+            <button type="button" class="pill" data-copy="${esc(SITE.email)}" data-copy-label="${esc(t('contact.copy'))}" data-target="cEmail" aria-label="${esc(t('contact.copyEmail'))}" data-i18n-attr="aria-label:contact.copyEmail"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
           </span>
         </li>
         <li class="c-item">
           <span class="c-label" data-i18n="contact.phone">${esc(t('contact.phone'))}</span>
           <a class="c-value" id="cPhone" href="tel:${esc(SITE.phone)}">${phoneDisplayNbsp}</a>
           <span class="c-actions">
-            <button type="button" class="pill" data-copy="${esc(SITE.phoneDisplay)}" data-target="cPhone" aria-label="${esc(t('contact.copyPhone'))}" data-i18n-attr="aria-label:contact.copyPhone"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
+            <button type="button" class="pill" data-copy="${esc(SITE.phoneDisplay)}" data-copy-label="${esc(t('contact.copy'))}" data-target="cPhone" aria-label="${esc(t('contact.copyPhone'))}" data-i18n-attr="aria-label:contact.copyPhone"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
             <a class="pill" href="${esc(waHref)}" data-wa target="_blank" rel="noopener"><span class="sr-only" data-i18n="contact.openWhatsapp">${esc(t('contact.openWhatsapp'))}</span><span aria-hidden="true" data-i18n="contact.whatsapp">${esc(t('contact.whatsapp'))}</span>
               ${extArrow(1.8)}${newTabSr}</a>
           </span>
@@ -600,14 +749,15 @@ ${buildJsonLd(lang, t)}
 
 <!-- ══════════ BOEKENLEZER ══════════ -->
 <div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle" hidden inert>
+  <p class="sr-only" data-i18n="reader.srHint">${esc(t('reader.srHint'))}</p>
   <div class="reader-top">
     <div class="reader-meta">
       <p class="reader-kicker" id="readerKicker"></p>
-      <h2 class="reader-title" id="readerTitle" lang="es"></h2>
+      <h2 class="reader-title" id="readerTitle" lang="es">${esc(t('reader.defaultTitle'))}</h2>
     </div>
-    <a class="r-pill" id="readerPdf" href="#" hidden aria-label="${esc(t('reader.pdf'))}" data-i18n-attr="aria-label:reader.pdf">
+    <a class="r-pill" id="readerPdf" href="#" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-      <span class="r-pill-text" data-i18n="reader.pdf">${esc(t('reader.pdf'))}</span><span class="r-pill-size"></span></a>
+      <span><span class="r-pill-verb" data-i18n="reader.pdfPrefix">${esc(t('reader.pdfPrefix'))}</span>PDF<span class="r-pill-verb" data-i18n="reader.pdfSuffix">${esc(t('reader.pdfSuffix'))}</span><span class="r-pill-size"></span></span></a>
     <button type="button" class="r-btn" id="readerZoom" aria-pressed="false" aria-label="${esc(t('reader.zoom'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/><path class="i-zoom-v" d="M10.5 8v5"/></svg>
     </button>
@@ -667,9 +817,10 @@ ${buildJsonLd(lang, t)}
 `;
 }
 
-function build404() {
+function build404(basePath) {
+  const bp = basePath;
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-base="${bp}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -677,13 +828,13 @@ function build404() {
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <title>Página no encontrada · ${esc(SITE.authorName)}</title>
-<script>${ERR404_INIT_SCRIPT}</script>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>${ERR_INIT_SCRIPT}</script>
+<link rel="icon" href="${bp}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${bp}apple-touch-icon.png">
 <style>
-@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda.woff2) format('woff2')}
-@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda-italic.woff2) format('woff2')}
-@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/instrument-sans.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 900;font-display:swap;src:url(${bp}fonts/bodoni-moda.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 900;font-display:swap;src:url(${bp}fonts/bodoni-moda-italic.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(${bp}fonts/instrument-sans.woff2) format('woff2')}
 :root{--paper:#F3F2EC;--ink:#1D2520;--muted:#58615A;--sage:#5E7251;--brass:#9C7B4E}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}}
 :root[data-theme="dark"]{--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}
@@ -711,7 +862,7 @@ a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
   <p>Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
   <p lang="en">This page does not exist. The link may have changed.</p>
   <p lang="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd.</p>
-  <a href="/" id="homeLink">Ir al inicio</a>
+  <a href="${bp}" id="homeLink">Ir al inicio</a>
 </main>
 </body>
 </html>
@@ -719,7 +870,6 @@ a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 }
 
 function buildSitemap() {
-  const today = new Date().toISOString().slice(0, 10);
   const altLinks = [
     `    <xhtml:link rel="alternate" hreflang="es" href="${pageUrlFor('es')}"/>`,
     `    <xhtml:link rel="alternate" hreflang="en" href="${pageUrlFor('en')}"/>`,
@@ -730,7 +880,7 @@ function buildSitemap() {
   const urls = LANGS.map(
     (l) => `  <url>
     <loc>${pageUrlFor(l)}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${LAST_MOD}</lastmod>
 ${altLinks}
   </url>`
   ).join('\n');
@@ -744,7 +894,7 @@ ${urls}
 
 function buildHeaders() {
   const hMain = sha256B64(HEAD_INIT_SCRIPT);
-  const h404 = sha256B64(ERR404_INIT_SCRIPT);
+  const h404 = sha256B64(ERR_INIT_SCRIPT);
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'sha256-${hMain}' 'sha256-${h404}'`,
@@ -794,7 +944,7 @@ function buildHeaders() {
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Boekpagina's: 30 dagen. Nieuwe versie van een boek = nieuwe mapnaam (zie translations.js).
+# Boekpagina's en PDF's: 30 dagen. Nieuwe versie = nieuwe bestands- of mapnaam.
 /libros/*
   Cache-Control: public, max-age=2592000
 
@@ -813,16 +963,60 @@ function buildHeaders() {
 `;
 }
 
-// Schrijf alle gegenereerde bestanden
-fs.writeFileSync(path.join(ROOT, 'index.html'), buildPage('es'));
-for (const sub of ['en', 'nl']) {
-  fs.mkdirSync(path.join(ROOT, sub), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, sub, 'index.html'), buildPage(sub));
+const generated = {
+  'index.html': buildPage('es'),
+  'en/index.html': buildPage('en'),
+  'nl/index.html': buildPage('nl'),
+  '404.html': build404(SITE_BASE),
+  'sitemap.xml': buildSitemap(),
+  _headers: buildHeaders(),
+};
+
+if (CHECK_ONLY) {
+  const diffs = [];
+  for (const [rel, content] of Object.entries(generated)) {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== content) {
+      diffs.push(rel);
+    }
+  }
+  if (diffs.length) {
+    console.error(`CHECK MISLUKT — gegenereerde bestanden wijken af (draai 'node build.mjs'): ${diffs.join(', ')}`);
+    process.exit(1);
+  }
+  console.log(`CHECK GESLAAGD — alle media, reeksen, vertalingen en ${Object.keys(generated).length} gegenereerde bestanden zijn actueel.`);
+  process.exit(0);
 }
-fs.writeFileSync(path.join(ROOT, '404.html'), build404());
-fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), buildSitemap());
-fs.writeFileSync(path.join(ROOT, '_headers'), buildHeaders());
+
+// Bij --out=<dir>: schone publicatiemap zonder build.mjs, README of .git
+if (OUT_DIR !== ROOT) {
+  fs.rmSync(OUT_DIR, { recursive: true, force: true });
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const copyFile = (rel) => {
+    const dest = path.join(OUT_DIR, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), dest);
+  };
+  const copyDir = (rel) => {
+    fs.cpSync(path.join(ROOT, rel), path.join(OUT_DIR, rel), {
+      recursive: true,
+      filter: (src) => path.basename(src) !== '.DS_Store',
+    });
+  };
+  for (const f of ['styles.css', 'app.js', 'translations.js', 'favicon.svg', 'apple-touch-icon.png', 'robots.txt']) {
+    copyFile(f);
+  }
+  for (const d of ['fonts', 'images', 'docs', 'libros']) {
+    copyDir(d);
+  }
+}
+
+for (const [rel, content] of Object.entries(generated)) {
+  const dest = path.join(OUT_DIR, rel);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, content);
+}
 
 console.log(
-  `Built successfully: index.html, en/index.html, nl/index.html, 404.html, sitemap.xml, _headers (css=${vCss}, tr=${vTr}, app=${vApp})`
+  `Built -> ${path.relative(ROOT, OUT_DIR) || '.'} (base=${SITE_BASE}, css=${vCss}, tr=${vTr}, app=${vApp}, lastmod=${LAST_MOD})`
 );
