@@ -31,6 +31,14 @@
   var COVERS = ['var(--cover-1)', 'var(--cover-2)', 'var(--cover-3)'];
 
   // ── Taal ──
+  function detectBrowserLang() {
+    var ls = navigator.languages && navigator.languages.length ? navigator.languages : (navigator.language ? [navigator.language] : []);
+    for (var i = 0; i < ls.length; i++) {
+      var c = String(ls[i]).toLowerCase().slice(0, 2);
+      if (LANGS.indexOf(c) > -1) return c;
+    }
+    return ls.length ? 'en' : 'es';
+  }
   var initialLang = LANGS.indexOf(root.lang) > -1 ? root.lang : 'es';
   var lang = (function () {
     var q = null;
@@ -38,6 +46,7 @@
     if (q && LANGS.indexOf(q) > -1) return q;
     if (IS_FILE) {
       try { var s = localStorage.getItem(STORE_KEY); if (s && LANGS.indexOf(s) > -1) return s; } catch (e) {}
+      if (initialLang === 'es') return detectBrowserLang();
     }
     return initialLang || (HAS_SITE && SITE.defaultLang) || 'es';
   })();

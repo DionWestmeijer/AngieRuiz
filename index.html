@@ -8,7 +8,7 @@
 <meta name="author" content="Angie Paola Ruiz Tapias">
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
-<script id="headInit">try{var r=document.documentElement,t=localStorage.getItem('ar-portfolio-theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var q=new URLSearchParams(location.search).get('lang');if((q==='es'||q==='en'||q==='nl')&&q!==r.lang){var b=r.getAttribute('data-base')||'';location.replace((b+(q==='es'?(b?'':'./'):q+'/'))+location.hash);}}var sy=sessionStorage.getItem('ar-portfolio-scroll');if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');}catch(e){}</script>
+<script id="headInit">(function(){var r=document.documentElement,t,sl,sy;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',q=null;try{q=new URLSearchParams(location.search).get('lang');}catch(e){}var go=function(l){location.replace((b+(l==='es'?(b?'':'./'):l+'/'))+location.hash);};if(q==='es'||q==='en'||q==='nl'){try{localStorage.setItem('ar-portfolio-lang',q);}catch(e){}if(q!==r.lang)go(q);}else if(r.lang==='es'&&!sl&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed/i.test(navigator.userAgent)){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();</script>
 
 <link rel="canonical" href="https://angieruizconsulting.com/">
 <link rel="alternate" hreflang="es" href="https://angieruizconsulting.com/">
@@ -543,6 +543,6 @@
 <span class="sr-only" id="liveStatus" role="status" aria-live="polite"></span>
 
 <script src="translations.js?v=3cc4360b" defer></script>
-<script src="app.js?v=6c8d0d5a" defer></script>
+<script src="app.js?v=21e6bb68" defer></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-sCTPVVdxl4VmxgUfFoeRdhbvxLOKEluDttwb0j+73AA=' 'sha256-vdfST9HJFQzpdfRn+Us1ZfHEp2JsGyO6ZQbxrerZMvQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-YM4Me11MDJzoCiwSZK01uT0x6CmvWr5e9YF2x/RaCIw=' 'sha256-vdfST9HJFQzpdfRn+Us1ZfHEp2JsGyO6ZQbxrerZMvQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
 
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
 /
