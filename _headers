@@ -1,0 +1,52 @@
+# Instellingen voor Cloudflare Pages: beveiliging en hoe lang browsers bestanden bewaren.
+# Dit bestand wordt automatisch bijgewerkt door build.mjs (incl. CSP-hashes).
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-sCTPVVdxl4VmxgUfFoeRdhbvxLOKEluDttwb0j+73AA=' 'sha256-vdfST9HJFQzpdfRn+Us1ZfHEp2JsGyO6ZQbxrerZMvQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
+
+# HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/en/
+  Cache-Control: public, max-age=0, must-revalidate
+/en/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/nl/
+  Cache-Control: public, max-age=0, must-revalidate
+/nl/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# CSS en JS worden geladen met ?v=<hash> via build.mjs: 30 dagen veilig te bewaren.
+/styles.css
+  Cache-Control: public, max-age=2592000
+/app.js
+  Cache-Control: public, max-age=2592000
+/translations.js
+  Cache-Control: public, max-age=2592000
+
+# Lettertypen veranderen nooit: een jaar bewaren.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Boekpagina's: 30 dagen. Nieuwe versie van een boek = nieuwe mapnaam (zie translations.js).
+/libros/*
+  Cache-Control: public, max-age=2592000
+
+# Foto's: een week. Vervang je een foto en moet die direct zichtbaar zijn, geef hem dan een nieuwe naam.
+/images/*
+  Cache-Control: public, max-age=604800
+
+# Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
+/docs/*
+  Cache-Control: public, max-age=86400
+
+/favicon.svg
+  Cache-Control: public, max-age=604800
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
