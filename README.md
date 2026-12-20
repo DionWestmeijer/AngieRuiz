@@ -32,5 +32,11 @@ node build.mjs --out=dist --base=/AngieRuiz/
 
 ## Publicatie
 
-- **Cloudflare Pages (`angieruizconsulting.com`):** gebruik `node build.mjs --out=dist --base=/` als build-commando en `dist` als output-directory (of koppel de repository aan Cloudflare Pages).
+- **Cloudflare Workers Static Assets (`angieruizconsulting.com`):** configuratie staat in `wrangler.jsonc`. Bouw eerst `dist/` en rol daarna uit:
+
+```bash
+node build.mjs --check && node build.mjs --out=dist --base=/
+npx wrangler deploy
+```
+
 - **GitHub Pages:** `.github/workflows/static.yml` draait automatisch `node build.mjs --check` en publiceert uitsluitend `dist/` met `--base=/AngieRuiz/`.
