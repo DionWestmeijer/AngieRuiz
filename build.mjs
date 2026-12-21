@@ -27,6 +27,16 @@ const CHECK_ONLY = args.includes('--check');
 const outArg = args.find((a) => a.startsWith('--out='));
 const baseArg = args.find((a) => a.startsWith('--base='));
 const OUT_DIR = outArg ? path.resolve(ROOT, outArg.slice(6)) : ROOT;
+// Veiligheid: --out wordt eerst volledig gewist. Daarom alleen een map binnen het project
+// waarvan de naam met "dist" begint (dist, dist-test, …): nooit de projectmap zelf,
+// een bovenliggende map, een bronmap of een bestand.
+if (outArg) {
+  const relOut = path.relative(ROOT, OUT_DIR);
+  if (!relOut || relOut.startsWith('..') || path.isAbsolute(relOut) || !/^dist[\w.-]*$/.test(relOut.split(path.sep)[0])) {
+    console.error(`FOUT: --out moet een map binnen het project zijn die met "dist" begint (bv. --out=dist), niet "${outArg.slice(6)}".`);
+    process.exit(1);
+  }
+}
 const RAW_BASE = baseArg ? baseArg.slice(7) : '/';
 const SITE_BASE = '/' + RAW_BASE.replace(/^\/+|\/+$/g, '') + (RAW_BASE.replace(/^\/+|\/+$/g, '') ? '/' : '');
 
@@ -193,14 +203,15 @@ function pageUrlFor(lang) {
 //    daarna browsertaal (navigator.languages) bij eerste bezoek zonder voorkeur
 // 3) zoekmachines/crawlers worden nooit omgeleid
 const HEAD_INIT_SCRIPT =
-  "(function(){var r=document.documentElement,t,sl,sy;r.classList.remove('no-js');try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',sp=null,q=null;try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}var go=function(l){var u=b+(l==='es'?(b?'':'./'):l+'/');if(sp){sp.delete('lang');var qs=sp.toString();if(qs)u+='?'+qs;}location.replace(u+location.hash);};if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed/i.test(navigator.userAgent)){if(sl==='en'||sl==='nl'){go(sl);}else if(!sl){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();";
+  "(function(){var r=document.documentElement,t,sl,sy;r.classList.remove('no-js');try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',sp=null,q=null;try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}var go=function(l){var u=b+(l==='es'?(b?'':'./'):l+'/');if(sp){sp.delete('lang');var qs=sp.toString();if(qs)u+='?'+qs;}location.replace(u+location.hash);};if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed|inspectiontool|googleother/i.test(navigator.userAgent)){if(sl==='en'||sl==='nl'){go(sl);}else if(!sl){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();";
 
 // 404-startscript: ondersteunt zowel root (/) als GitHub Pages-subpad (/AngieRuiz/)
 // via data-base op <html> (zodat de CSP-script-hash op elke host identiek blijft),
 // herkent uitsluitend volledige taalsegmenten (/en/ of /nl/, dus niet /enlace-roto)
-// en zet <html lang>, paginatitel, kop en teruglink in de juiste taal.
+// en zet <html lang>, paginatitel, kop, toelichting en teruglink in de juiste taal
+// (in EN/NL verdwijnen de anderstalige regels, zodat de pagina één taal spreekt).
 const ERR_INIT_SCRIPT =
-  "(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\\.github\\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\\//,'');var l=sl;if(/^en(\\/|$)/.test(rel))l='en';else if(/^nl(\\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink');if(l==='en'){document.title='Page not found · Angie Paola Ruiz Tapias';if(h)h.innerHTML='This page <em>does not exist</em>';if(a){a.href=base+'en/';a.textContent='Back to home';}}else if(l==='nl'){document.title='Pagina niet gevonden · Angie Paola Ruiz Tapias';if(h)h.innerHTML='Deze pagina <em>bestaat niet</em>';if(a){a.href=base+'nl/';a.textContent='Naar de startpagina';}}else if(a){a.href=base;}});})();";
+  "(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\\.github\\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\\//,'');var l=sl;if(/^en(\\/|$)/.test(rel))l='en';else if(/^nl(\\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink'),T={en:['Page not found','This page <em>does not exist</em>','The link may have changed, or the address may contain a typo.','Back to home'],nl:['Pagina niet gevonden','Deze pagina <em>bestaat niet</em>','Mogelijk is de link gewijzigd of bevat het adres een typefout.','Naar de startpagina']}[l];if(a)a.href=base+(T?l+'/':'');if(!T)return;document.title=T[0]+' · Angie Paola Ruiz Tapias';if(h)h.innerHTML=T[1];[].forEach.call(document.querySelectorAll('p[data-l]'),function(p){if(p.getAttribute('data-l')==='es'){p.lang=l;p.textContent=T[2];}else{p.hidden=true;}});if(a)a.textContent=T[3];});})();";
 
 function buildJsonLd(lang, t) {
   const url = pageUrlFor(lang);
@@ -480,7 +491,7 @@ ${buildJsonLd(lang, t)}
     <div class="lang" role="group" aria-label="${esc(t('nav.lang'))}" data-i18n-attr="aria-label:nav.lang">
       ${LANGS.map(
         (code) =>
-          `<a id="lang-${code}" href="${esc(relLangHref(code))}" hreflang="${code}" lang="${code}" data-lang="${code}" aria-label="${LANG_NATIVE[code]}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
+          `<a id="lang-${code}" href="${esc(relLangHref(code))}" hreflang="${code}" lang="${code}" data-lang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}<span class="sr-only"> (${LANG_NATIVE[code]})</span></a>`
       ).join('\n      ')}
     </div>
     <button type="button" class="theme-btn" id="themeBtn" aria-label="${esc(t('theme.toDark'))}">
@@ -579,9 +590,9 @@ ${buildJsonLd(lang, t)}
         <span data-i18n="profile.langs">${esc(t('profile.langs'))}</span>
       </p>
       <div class="stats reveal">
-        <div><p class="stat-num"><span data-count="7">7</span><span class="plus">+</span></p><p class="stat-label" data-i18n="stats.years">${esc(t('stats.years'))}</p></div>
-        <div><p class="stat-num"><span data-count="${bookCount}">${bookCount}</span></p><p class="stat-label" data-i18n="stats.books">${esc(t('stats.books'))}</p></div>
-        <div><p class="stat-num"><span data-count="10">10</span><span class="plus">+</span></p><p class="stat-label" data-i18n="stats.orgs">${esc(t('stats.orgs'))}</p></div>
+        <div><p class="stat-num"><span data-count="7" aria-hidden="true">7</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">7+</span></p><p class="stat-label" data-i18n="stats.years">${esc(t('stats.years'))}</p></div>
+        <div><p class="stat-num"><span data-count="${bookCount}" aria-hidden="true">${bookCount}</span><span class="sr-only">${bookCount}</span></p><p class="stat-label" data-i18n="stats.books">${esc(t('stats.books'))}</p></div>
+        <div><p class="stat-num"><span data-count="10" aria-hidden="true">10</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">10+</span></p><p class="stat-label" data-i18n="stats.orgs">${esc(t('stats.orgs'))}</p></div>
       </div>
     </div>
   </section>
@@ -753,7 +764,7 @@ ${buildJsonLd(lang, t)}
   <div class="reader-top">
     <div class="reader-meta">
       <p class="reader-kicker" id="readerKicker"></p>
-      <h2 class="reader-title" id="readerTitle" lang="es">${esc(t('reader.defaultTitle'))}</h2>
+      <h2 class="reader-title" id="readerTitle">${esc(t('reader.defaultTitle'))}</h2>
     </div>
     <a class="r-pill" id="readerPdf" href="#" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
@@ -848,7 +859,7 @@ h1{margin:0 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-
 @media (max-resolution:1.99dppx),(-webkit-max-device-pixel-ratio:1.99){h1,.mark{font-variation-settings:"opsz" 12}}
 h1 em{color:var(--sage)}
 p{margin:0;color:var(--muted)}
-p[lang]{margin-top:8px;font-size:.92rem}
+p.alt{margin-top:8px;font-size:.92rem}
 a{display:inline-flex;align-items:center;min-height:50px;margin-top:34px;padding:0 26px;border-radius:999px;background:var(--ink);color:var(--paper);
   text-decoration:none;font-size:.78rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;transition:background-color .3s ease}
 a:hover{background:var(--sage)}
@@ -859,9 +870,9 @@ a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 <main>
   <span class="mark" aria-hidden="true">AR</span>
   <h1>Esta página <em>no existe</em></h1>
-  <p>Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
-  <p lang="en">This page does not exist. The link may have changed.</p>
-  <p lang="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd.</p>
+  <p lang="es" data-l="es">Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
+  <p class="alt" lang="en" data-l="en">This page does not exist. The link may have changed.</p>
+  <p class="alt" lang="nl" data-l="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd.</p>
   <a href="${bp}" id="homeLink">Ir al inicio</a>
 </main>
 </body>
@@ -908,7 +919,7 @@ function buildHeaders() {
     "object-src 'self'",
   ].join('; ');
 
-  return `# Instellingen voor Cloudflare Pages: beveiliging en hoe lang browsers bestanden bewaren.
+  return `# Instellingen voor Cloudflare (Workers Static Assets): beveiliging en hoe lang browsers bestanden bewaren.
 # Dit bestand wordt automatisch bijgewerkt door build.mjs (incl. CSP-hashes).
 
 /*
@@ -973,10 +984,14 @@ const generated = {
 };
 
 if (CHECK_ONLY) {
+  // <lastmod> in sitemap.xml komt uit de git-datum en verandert dus vanzelf bij elke commit op een
+  // nieuwe dag (de build vóór de commit kent die datum nog niet). Die regel telt hier niet mee;
+  // de publicatiebuild (--out) berekent de datum opnieuw vanuit git.
+  const normalize = (rel, s) => (rel === 'sitemap.xml' ? s.replace(/<lastmod>[^<]*<\/lastmod>/g, '<lastmod/>') : s);
   const diffs = [];
   for (const [rel, content] of Object.entries(generated)) {
     const p = path.join(ROOT, rel);
-    if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== content) {
+    if (!fs.existsSync(p) || normalize(rel, fs.readFileSync(p, 'utf8')) !== normalize(rel, content)) {
       diffs.push(rel);
     }
   }

@@ -1,4 +1,4 @@
-# Instellingen voor Cloudflare Pages: beveiliging en hoe lang browsers bestanden bewaren.
+# Instellingen voor Cloudflare (Workers Static Assets): beveiliging en hoe lang browsers bestanden bewaren.
 # Dit bestand wordt automatisch bijgewerkt door build.mjs (incl. CSP-hashes).
 
 /*
@@ -6,7 +6,7 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Of6ShcMPoji1+yH/ukE6F0LdH8v5R2O+83GIm0NlKW8=' 'sha256-+coTdgVB8rVRVZkKoOXqMldyA45C4D6d/btU1H2YGDc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-6LxAo3pOFEk9Vog23HMH80OthjDFYcWR7KxLKLzp7JA=' 'sha256-9hOZjl2CaDXhNIuOJ31cslaEMSMKvI14QAJO5xY4Xx0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
 
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
 /

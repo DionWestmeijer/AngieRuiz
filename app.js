@@ -357,28 +357,40 @@
     return BASE + (target === 'es' ? (BASE ? '' : './') : target + '/');
   }
 
-  // Zichtbare sectie + relatieve positie vastleggen zodat taalwissel niet terugspringt naar een oud #anker
-  var ALL_SECTIONS = ['inicio', 'perfil', 'areas', 'trayectoria', 'publicaciones', 'formacion', 'hoja-de-vida', 'contacto'];
+  // Positie vastleggen voor de taalwissel. Alle taalversies hebben exact dezelfde opbouw
+  // (zelfde secties, functies, boeken, opleidingen …). We onthouden welk onderdeel op de leeslijn
+  // (net onder de kop) staat en hoe ver daarin; de nieuwe pagina zet datzelfde punt weer op die
+  // hoogte. Is een vertaling langer of korter, dan schuift de positie naar rato mee.
+  var ANCHOR_SEL = 'main > section, .section-head, .profile-figure, .profile-copy > *, .area, .t-item, .book, .pub-notes li, .degree, .courses li, .c-item';
+  function anchorList() {
+    return [].slice.call(document.querySelectorAll(ANCHOR_SEL)).filter(function (n) { return !n.closest('[hidden]'); });
+  }
   function captureScrollState() {
     var y = Math.round(window.pageYOffset || document.documentElement.scrollTop || 0);
-    var vh = window.innerHeight || 1;
-    var activeId = 'inicio', ratio = 0;
-    ALL_SECTIONS.forEach(function (id) {
-      var el = $(id);
-      if (!el || el.hidden) return;
-      var r = el.getBoundingClientRect();
-      if (r.top <= vh * 0.25) {
-        activeId = id;
-        var h = Math.max(r.height, 1);
-        ratio = clamp01((-r.top) / h);
-      }
-    });
-    return { id: activeId, ratio: Math.round(ratio * 1000) / 1000, y: y };
+    if (y < 1) return { y: 0 };
+    var line = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    var list = anchorList(), pick = -1, next = -1, r;
+    for (var i = 0; i < list.length; i++) {
+      r = list[i].getBoundingClientRect();
+      if (r.top <= line && r.bottom > line) pick = i;        // diepste onderdeel op de leeslijn
+      else if (next < 0 && r.top > line) next = i;            // eerste onderdeel daaronder
+    }
+    // Valt de leeslijn in witruimte van een sectie, dan is het onderdeel dat daar vlak onder
+    // begint een preciezer houvast dan de sectie als geheel.
+    if (next >= 0 && (pick < 0 || list[pick].contains(list[next]))) {
+      r = list[next].getBoundingClientRect();
+      if (pick < 0 || r.top - line < (window.innerHeight || 0) * 0.25) return { a: next, n: list.length, f: 0, at: Math.round(r.top), y: y };
+    }
+    if (pick < 0) return { y: y };
+    r = list[pick].getBoundingClientRect();
+    return { a: pick, n: list.length, f: r.height ? (line - r.top) / r.height : 0, at: Math.round(line), y: y };
   }
 
   function setLang(next) {
     if (LANGS.indexOf(next) === -1) return;
     try { localStorage.setItem(STORE_KEY, next); } catch (e) {}
+    // Huidige taal opnieuw gekozen: alleen de voorkeur onthouden, niets opnieuw opbouwen
+    if (next === lang) return;
 
     if (!IS_FILE && next !== initialLang) {
       var st = captureScrollState();
@@ -577,7 +589,10 @@
       });
     }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuOpen()) setMenu(false, true); });
-    window.addEventListener('resize', function () { if (window.innerWidth > 1220 && menuOpen()) setMenu(false); onScroll(); });
+    // Zelfde breekpunt als in styles.css (76.25em = 1220px bij standaardlettergrootte):
+    // schaalt mee met de lettergrootte die de bezoeker in de browser heeft ingesteld.
+    var navMq = window.matchMedia('(max-width: 76.25em)');
+    window.addEventListener('resize', function () { if (!navMq.matches && menuOpen()) setMenu(false); onScroll(); });
   }
 
   // ── Licht/donker ──
@@ -848,6 +863,7 @@
     lastFocus = trigger || lastFocus;
     reader.classList.remove('zoomed');
     $('readerTitle').textContent = book.title;
+    $('readerTitle').setAttribute('lang', 'es');
     $('readerKicker').innerHTML = esc((t('pubs.kicker') || 'Libro') + (book.year ? ' · ' + book.year : '')) +
       (book.isbn ? ' · <span class="nw">ISBN ' + esc(book.isbn) + '</span>' : '');
     var canDownload = (!HAS_SITE || SITE.bookDownloads) && book.pdf;
@@ -1133,30 +1149,6 @@
     if ($('footerCvItem')) $('footerCvItem').hidden = true;
   }
 
-  // ── Scrollpositie herstellen na taalwissel (op basis van sectie + relatieve offset) ──
-  var restoredScroll = false;
-  try {
-    var savedRaw = sessionStorage.getItem(SCROLL_KEY);
-    if (savedRaw != null) {
-      sessionStorage.removeItem(SCROLL_KEY);
-      var parsed = null;
-      try { parsed = JSON.parse(savedRaw); } catch (e) { parsed = { y: parseInt(savedRaw, 10) || 0 }; }
-      var targetY = 0;
-      if (parsed && parsed.id && $(parsed.id)) {
-        var el = $(parsed.id);
-        var top = el.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
-        targetY = Math.max(0, Math.round(top + (parsed.ratio || 0) * el.offsetHeight));
-      } else if (parsed && parsed.y > 0) {
-        targetY = parsed.y;
-      }
-      if (targetY > 0) {
-        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-        window.scrollTo({ top: targetY, behavior: 'instant' });
-        restoredScroll = true;
-      }
-    }
-  } catch (e) {}
-
   // ── Start ──
   root.lang = lang;
   document.querySelectorAll('.lang a[data-lang]').forEach(function (a) {
@@ -1172,6 +1164,32 @@
     syncBlog();
     syncWhatsApp();
   }
+
+  // ── Scrollpositie herstellen na taalwissel (zelfde plek in hetzelfde onderdeel) ──
+  // Pas nu de pagina compleet is, en vóór de reveal-animaties die van de positie afhangen.
+  var restoredScroll = false;
+  try {
+    var savedRaw = sessionStorage.getItem(SCROLL_KEY);
+    if (savedRaw != null) {
+      sessionStorage.removeItem(SCROLL_KEY);
+      var parsed = null;
+      try { parsed = JSON.parse(savedRaw); } catch (e) { parsed = { y: parseInt(savedRaw, 10) || 0 }; }
+      var targetY = 0;
+      var anchors = parsed && typeof parsed.a === 'number' ? anchorList() : null;
+      if (anchors && anchors.length === parsed.n && anchors[parsed.a]) {
+        var ar = anchors[parsed.a].getBoundingClientRect();
+        var spot = (window.pageYOffset || document.documentElement.scrollTop || 0) + ar.top + clamp01(+parsed.f || 0) * ar.height;
+        targetY = Math.max(0, Math.round(spot - (+parsed.at || 0)));
+      } else if (parsed && parsed.y > 0) {
+        targetY = parsed.y;
+      }
+      if (targetY > 0) {
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+        restoredScroll = true;
+      }
+    }
+  } catch (e) {}
+
   collect();
   setupReveals();
   if (!restoredScroll) setupCounters();

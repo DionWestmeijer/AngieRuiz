@@ -373,7 +373,7 @@ const translations = {
     "profile.label":    "Professioneel profiel",
     "profile.title":    "Analyse, management <em>en onderwijs</em>",
     "profile.p1":       "Ik ben econoom (Universidad del Atlántico) en heb een Master of Business Administration (MBA) van de Universidad Autónoma del Caribe en een specialisatie in Bedrijfsmanagement en Concurrentiekracht van de Institución Universitaria Americana. Momenteel volg ik het doctoraatsprogramma Bedrijfspsychologie aan de Universidad Americana de Europa (UNADE).",
-    "profile.p2":       "Mijn ervaring omvat sociaal-economisch advies, het ontwikkelen en monitoren van productieve projecten, toezicht op overheidscontracten en -convenanten, en universitair onderwijs. Ik ben co-auteur van drie academische boeken, uitgegeven met de Universidad del Atlántico, en coördineerde onderzoeksgroep ECOLAB.",
+    "profile.p2":       "Mijn ervaring omvat sociaal-economisch advies, het ontwikkelen en monitoren van productieve projecten, toezicht op overheidscontracten en ‑convenanten, en universitair onderwijs. Ik ben co-auteur van drie academische boeken, uitgegeven met de Universidad del Atlántico, en coördineerde onderzoeksgroep ECOLAB.",
     "profile.p3":       "Mijn reizen door Europa, Afrika en Latijns-Amerika hebben mijn interculturele aanpassingsvermogen en mijn brede kijk op ontwikkeling versterkt.",
     "profile.langsLabel": "Talen",
     "profile.langs":    "Spaans (moedertaal) · Engels (basis, in opleiding)",

@@ -20,7 +20,7 @@ node build.mjs
 node build.mjs --check
 ```
 
-- Een schone publicatiemap zonder `build.mjs` en `README.md` genereren (bijv. voor Cloudflare Pages of GitHub Pages):
+- Een schone publicatiemap zonder `build.mjs` en `README.md` genereren (voor Cloudflare of GitHub Pages). De map wordt eerst volledig gewist en moet daarom binnen het project liggen en met `dist` beginnen (bijv. `dist` of `dist-test`):
 
 ```bash
 # Voor het hoofddomein (angieruizconsulting.com)
