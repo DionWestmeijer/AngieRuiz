@@ -20,23 +20,19 @@ node build.mjs
 node build.mjs --check
 ```
 
-- Een schone publicatiemap zonder `build.mjs` en `README.md` genereren (voor Cloudflare of GitHub Pages). De map wordt eerst volledig gewist en moet daarom binnen het project liggen en met `dist` beginnen (bijv. `dist` of `dist-test`):
+- Een schone publicatiemap zonder `build.mjs` en `README.md` genereren. De map wordt eerst volledig gewist en moet daarom binnen het project liggen en met `dist` beginnen (bijv. `dist` of `dist-test`):
 
 ```bash
-# Voor het hoofddomein (angieruizconsulting.com)
 node build.mjs --out=dist --base=/
-
-# Voor GitHub Pages onder een subpad
-node build.mjs --out=dist --base=/AngieRuiz/
 ```
 
 ## Publicatie
 
-- **Cloudflare Workers Static Assets (`angieruizconsulting.com`):** configuratie staat in `wrangler.jsonc`. Bouw eerst `dist/` en rol daarna uit:
+De site staat alleen op **Cloudflare Workers Static Assets** (`angieruizconsulting.com`); de configuratie staat in `wrangler.jsonc`. Bouw eerst `dist/` en rol daarna uit:
 
 ```bash
 node build.mjs --check && node build.mjs --out=dist --base=/
 npx wrangler deploy
 ```
 
-- **GitHub Pages:** `.github/workflows/static.yml` draait automatisch `node build.mjs --check` en publiceert uitsluitend `dist/` met `--base=/AngieRuiz/`.
+GitHub Actions (`.github/workflows/check.yml`) controleert bij elke push alleen of de build klopt; via GitHub wordt niets gepubliceerd.
