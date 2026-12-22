@@ -39,9 +39,13 @@
   // (zelfde secties, functies, boeken, opleidingen …). We onthouden welk onderdeel op de leeslijn
   // (net onder de kop) staat en hoe ver daarin; de nieuwe pagina zet datzelfde punt weer op die
   // hoogte. Is een vertaling langer of korter, dan schuift de positie naar rato mee.
-  var ANCHOR_SEL = 'main > section, .section-head, .profile-figure, .profile-copy > *, .area, .t-item, .book, .pub-notes li, .degree, .courses li, .c-item';
+  // Wat in een dichte <details> zit, heeft geen plek op de pagina en telt niet mee; of de oudere functies
+  // openstaan gaat daarom ook mee naar de andere taal.
+  var ANCHOR_SEL = 'main > section, .section-head, .profile-figure, .profile-copy > *, .area, .case, .t-item, .t-more-row, .book, .pub-notes li, .pub-ids, .degree, .courses li, .c-item';
+  var more = $('timelineMore');
+  function onPage(n) { return !n.closest('[hidden], details:not([open]) > :not(summary)'); }
   function anchorList() {
-    return [].slice.call(document.querySelectorAll(ANCHOR_SEL)).filter(function (n) { return !n.closest('[hidden]'); });
+    return [].slice.call(document.querySelectorAll(ANCHOR_SEL)).filter(onPage);
   }
   function captureScrollState() {
     var y = Math.round(window.pageYOffset || document.documentElement.scrollTop || 0);
@@ -73,7 +77,11 @@
       var next = a.getAttribute('data-lang'), dest = a.href;
       try { localStorage.setItem(STORE_KEY, next); } catch (err) {}
       if (next === root.lang) return;
-      try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(captureScrollState())); } catch (err) {}
+      try {
+        var state = captureScrollState();
+        if (more && more.open) state.m = 1;
+        sessionStorage.setItem(SCROLL_KEY, JSON.stringify(state));
+      } catch (err) {}
       // Behoud overige URL-parameters (bv. utm_source), maar verwijder lang en verouderde ankers
       try {
         var sp = new URLSearchParams(location.search);
@@ -156,13 +164,25 @@
 
   function collect() {
     parallax = [].slice.call(document.querySelectorAll('[data-parallax]'));
-    dots = [].slice.call(document.querySelectorAll('.t-dot'));
+    dots = [].slice.call(document.querySelectorAll('.t-dot')).filter(onPage);
     navLinks = [].slice.call(document.querySelectorAll('.nav a, .mobile-nav a'));
-    sections = ['perfil', 'trayectoria', 'publicaciones', 'formacion', 'hoja-de-vida', 'contacto'].map($);
+    sections = ['perfil', 'proyectos', 'trayectoria', 'publicaciones', 'formacion', 'hoja-de-vida', 'contacto'].map($);
     lastLit = -1; lastCurrent = null;
   }
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  // Telefoons: contact en cv blijven onder in beeld. De balk maakt plaats zodra dezelfde knoppen al op het scherm
+  // staan: bovenaan de pagina en vanaf het onderdeel met het cv, waar contact direct onder staat.
+  var quick = $('quickBar'), heroActions = $('heroActions');
+  var quickEnd = $('hoja-de-vida') && !$('hoja-de-vida').hidden ? $('hoja-de-vida') : $('contacto');
+  function updateQuick(vh) {
+    if (!quick || !heroActions || !quickEnd || getComputedStyle(quick).display === 'none') return;
+    var top = heroActions.getBoundingClientRect();
+    var line = header ? header.getBoundingClientRect().bottom : 0;
+    var away = top.bottom < line + 12 || top.top > vh - 24;
+    quick.classList.toggle('on', away && quickEnd.getBoundingClientRect().top > vh * 0.7);
+  }
 
   var ticking = false;
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
@@ -209,11 +229,14 @@
       }
     }
 
+    updateQuick(vh);
+
     var current = '';
     if (max > 0 && atEnd) {
       current = 'contacto';
     } else {
       sections.forEach(function (s) { if (s && s.getBoundingClientRect().top <= vh * 0.4) current = s.id; });
+      if (current === 'proyectos') current = 'trayectoria'; // geen eigen menu-item: de projecten horen bij de ervaring
     }
     if (current !== lastCurrent) {
       lastCurrent = current;
@@ -240,7 +263,7 @@
     mnav.setAttribute('aria-hidden', String(!open));
     if (open) { mnav.removeAttribute('inert'); mnav.scrollTop = 0; }
     else mnav.setAttribute('inert', '');
-    [$('inicio'), document.querySelector('footer'), document.querySelector('.skip')].forEach(function (n) {
+    [$('inicio'), quick, document.querySelector('footer'), document.querySelector('.skip')].forEach(function (n) {
       if (!n) return;
       if (open) n.setAttribute('inert', ''); else if (!book) n.removeAttribute('inert');
     });
@@ -322,7 +345,7 @@
   var PAGE_W = 1100, PAGE_H = 1556, ASPECT = PAGE_W / PAGE_H;
   var book = null, bookIdx = -1, cur = 0, zoomed = false, lastFocus = null, wasSpread = null, pushedHistory = false;
   var rangeTimer = null, closeTimer = null, backTimer = null, openRaf = 0;
-  var behind = function () { return [$('inicio'), header, document.querySelector('footer'), $('mobileNav'), document.querySelector('.skip')]; };
+  var behind = function () { return [$('inicio'), header, quick, document.querySelector('footer'), $('mobileNav'), document.querySelector('.skip')]; };
 
   function getBookData(idx) {
     var el = document.querySelector('.book-open[data-book="' + idx + '"]');
@@ -382,6 +405,8 @@
       var fitW = fitSingleWidth();
       // Altijd daadwerkelijk vergroten (~1,6× vanaf actuele maat, min. 640 px op mobiel, max. 2200 px)
       var zoomW = Math.min(2200, Math.round(Math.max(fitW * 1.6, 640)));
+      // Telefoon op zijn kant: de pagina over de volle breedte, dan passen hele regels in beeld
+      if (rStage.clientHeight < 500) zoomW = Math.max(zoomW, Math.min(1000, rStage.clientWidth - 24));
       rPages.style.setProperty('--zoom-w', zoomW + 'px');
       return;
     }
@@ -467,14 +492,24 @@
     var pages = visiblePages();
     wasSpread = pages.length === 2 || isSpread();
     rPages.className = 'reader-pages' + (pages.length === 2 ? ' spread' : '');
-    rPages.innerHTML = pages.map(function (i) {
-      var pAlt = book.title + ' — ' + t('reader.page') + ' ' + (i + 1) + ' ' + t('reader.of') + ' ' + book.pages;
-      return '<div class="r-page"><div class="r-page-status"></div>' +
-        '<img width="' + PAGE_W + '" height="' + PAGE_H +
-        '" alt="' + esc(pAlt) + '" draggable="false" decoding="async"></div>';
-    }).join('');
-    [].slice.call(rPages.querySelectorAll('.r-page')).forEach(function (pageEl, idx) {
-      loadPageImage(pageEl, pages[idx], false);
+    // Een pagina die al in beeld staat, blijft staan (vergroten en verkleinen zonder knippering)
+    var shown = {};
+    [].slice.call(rPages.children).forEach(function (n) {
+      if (n.classList.contains('loaded')) shown[n.getAttribute('data-page')] = n;
+      rPages.removeChild(n);
+    });
+    pages.forEach(function (i) {
+      var key = book.folder + '/' + i, pageEl = shown[key];
+      if (pageEl) { rPages.appendChild(pageEl); return; }
+      pageEl = document.createElement('div');
+      pageEl.className = 'r-page';
+      pageEl.setAttribute('data-page', key);
+      pageEl.innerHTML = '<div class="r-page-status"></div>' +
+        '<img width="' + PAGE_W + '" height="' + PAGE_H + '" alt="' +
+        esc(book.title + ' — ' + t('reader.page') + ' ' + (i + 1) + ' ' + t('reader.of') + ' ' + book.pages) +
+        '" draggable="false" decoding="async">';
+      rPages.appendChild(pageEl);
+      loadPageImage(pageEl, i, false);
     });
     sizePages();
     syncReaderUi(false);
@@ -500,6 +535,12 @@
     renderReader(dir);
   }
   // inHistory: deze stap staat al in de browsergeschiedenis (terug/vooruit of herladen)
+  // Sluiten zet één stap terug in de geschiedenis en die komt pas even later aan (popstate). Opent iemand juist dan
+  // een boek, dan krijgt dat zijn eigen stap na aankomst; anders zou de late stap terug het meteen weer sluiten.
+  var backAt = 0;
+  function pushReader() {
+    try { history.pushState({ arReader: true, bookIdx: bookIdx, page: cur }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
+  }
   function openReader(idx, startPage, inHistory) {
     var nextBook = reader && getBookData(idx);
     if (!nextBook) return;
@@ -530,7 +571,7 @@
       if (inHistory) {
         pushedHistory = true;
       } else if (!pushedHistory) {
-        try { history.pushState({ arReader: true, bookIdx: idx, page: cur }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
+        if (Date.now() - backAt > 1000) pushReader();
       } else {
         syncHistoryState();
       }
@@ -562,7 +603,8 @@
       backTimer = setTimeout(function () {
         if (!book && pushedHistory) {
           pushedHistory = false;
-          try { history.back(); } catch (e) {}
+          backAt = Date.now();
+          try { history.back(); } catch (e) { backAt = 0; }
         }
       }, 60);
     } else if (fromPopstate) {
@@ -573,6 +615,9 @@
   }
 
   window.addEventListener('popstate', function (e) {
+    var late = backAt && book && !pushedHistory;
+    backAt = 0;
+    if (late) { pushReader(); return; }
     if (e.state && e.state.arReader && typeof e.state.bookIdx === 'number') {
       if (!book || bookIdx !== e.state.bookIdx || cur !== (e.state.page || 0)) {
         openReader(e.state.bookIdx, e.state.page, true);
@@ -608,17 +653,54 @@
 
   if (reader) {
     $('readerClose').addEventListener('click', function () { closeReader(false); });
+
+    // Vergroten en weer verkleinen. Met een pagina en een punt erop blijft dat punt onder de vinger of de cursor;
+    // met de knop begint de vergrote pagina linksboven, bij de eerste regel.
+    function toggleZoom(pageEl, x, y) {
+      var pages = visiblePages();
+      var at = pageEl ? [].indexOf.call(rPages.children, pageEl) : 0;
+      var before = rPages.children[at].getBoundingClientRect();
+      if (!zoomed) cur = pages[at];
+      zoomed = !zoomed;
+      reader.classList.toggle('zoomed', zoomed);
+      reader.classList.add('tapped');
+      renderReader(0);
+      var after = rPages.children[Math.max(0, visiblePages().indexOf(cur))].getBoundingClientRect();
+      if (zoomed && pageEl) {
+        rStage.scrollLeft += after.left + (x - before.left) / before.width * after.width - x;
+        rStage.scrollTop += after.top + (y - before.top) / before.height * after.height - y;
+        after = rPages.children[0].getBoundingClientRect();
+      }
+      if (reduce || !rPages.animate) return;
+      // De pagina groeit of krimpt vanaf de plek en de maat die ze net had
+      var box = rPages.getBoundingClientRect(), k = before.width / after.width;
+      rPages.animate([
+        { transformOrigin: '0 0', filter: 'none', transform: 'translate(' + (before.left - box.left - k * (after.left - box.left)) + 'px,' +
+          (before.top - box.top - k * (after.top - box.top)) + 'px) scale(' + k + ')' },
+        { transformOrigin: '0 0', filter: 'none', transform: 'none' }
+      ], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
+
+    var downX = 0, downY = 0, zoomedAt = 0;
+    rStage.addEventListener('pointerdown', function (e) { downX = e.clientX; downY = e.clientY; }, { passive: true });
     rStage.addEventListener('click', function (e) {
-      if (!zoomed && e.target === rStage) closeReader(false);
+      if (!book) return;
+      var pageEl = e.target.closest('.r-page.loaded');
+      if (!pageEl) {
+        if (!zoomed && e.target === rStage) closeReader(false);
+        return;
+      }
+      // Geen tik: vegen of slepen, de tweede helft van een dubbeltik, of een pagina die met twee vingers is vergroot
+      if (Math.abs(e.clientX - downX) > 10 || Math.abs(e.clientY - downY) > 10) return;
+      if (e.timeStamp - zoomedAt < 400) return;
+      if (window.visualViewport && window.visualViewport.scale > 1.02) return;
+      zoomedAt = e.timeStamp;
+      toggleZoom(pageEl, e.clientX, e.clientY);
     });
     reader.querySelectorAll('[data-dir]').forEach(function (b) {
       b.addEventListener('click', function () { turn(parseInt(b.getAttribute('data-dir'), 10)); });
     });
-    rZoom.addEventListener('click', function () {
-      zoomed = !zoomed;
-      reader.classList.toggle('zoomed', zoomed);
-      renderReader(0);
-    });
+    rZoom.addEventListener('click', function () { toggleZoom(null); });
 
     function resolveSliderTarget(rawVal) {
       var target = Math.max(0, Math.min(book.pages - 1, rawVal - 1));
@@ -752,13 +834,16 @@
     } catch (err) { selectText(); }
   });
 
-  // ── Afdrukken: alles tonen en cijfers op hun eindwaarde ──
+  // ── Afdrukken: alles tonen (ook de oudere functies) en cijfers op hun eindwaarde ──
+  var moreWasOpen = false;
   window.addEventListener('beforeprint', function () {
     document.querySelectorAll('[data-now]').forEach(function (n) { n.removeAttribute('data-now'); });
     counters = [];
     pending.forEach(function (n) { n.classList.add('in'); });
     pending = [];
+    if (more) { moreWasOpen = more.open; more.open = true; }
   });
+  window.addEventListener('afterprint', function () { if (more) more.open = moreWasOpen; });
 
   // ── Cv-keuze (echte links; met JavaScript wisselen voorbeeld, gegevens en knoppen direct) ──
   // De cv-knop bovenaan blijft bij de taal van de pagina: het opschrift noemt die versie.
@@ -810,6 +895,7 @@
       var parsed = null;
       try { parsed = JSON.parse(savedRaw); } catch (e) { parsed = { y: parseInt(savedRaw, 10) || 0 }; }
       var targetY = 0;
+      if (parsed && parsed.m && more) more.open = true;
       var anchors = parsed && typeof parsed.a === 'number' ? anchorList() : null;
       if (anchors && anchors.length === parsed.n && anchors[parsed.a]) {
         var ar = anchors[parsed.a].getBoundingClientRect();
@@ -835,6 +921,8 @@
   if (fx) root.classList.add('fx');
   update();
   window.addEventListener('scroll', onScroll, { passive: true });
+  // Tijdlijn open- of dichtgeklapt: de lijn en de stippen opnieuw uitlijnen
+  if (more) more.addEventListener('toggle', function () { collect(); onScroll(); });
   window.addEventListener('load', onScroll);
   // Vloeiend scrollen begint pas bij de eerste klik op een geladen pagina. Een directe link (#contacto) springt zo
   // meteen naar de goede plek en de browser houdt die vast, ook als de lettertypen later komen en de tekst verschuift.

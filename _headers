@@ -46,6 +46,14 @@
 /docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf
   Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
 
+# Contactbestand: met dit type opent een telefoon het direct als nieuw contact.
+/docs/Angie-Paola-Ruiz-Tapias.vcf
+  Content-Type: text/vcard; charset=utf-8
+/docs/Angie-Paola-Ruiz-Tapias-en.vcf
+  Content-Type: text/vcard; charset=utf-8
+/docs/Angie-Paola-Ruiz-Tapias-nl.vcf
+  Content-Type: text/vcard; charset=utf-8
+
 /favicon.ico
   Cache-Control: public, max-age=604800
 /favicon.svg

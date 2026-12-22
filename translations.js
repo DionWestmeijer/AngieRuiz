@@ -10,7 +10,7 @@
  *
  *  1. SITE          algemene instellingen, contactgegevens en cv-links
  *  2. translations  korte teksten per taal — es is de hoofdtaal
- *  3. Lijsten       expertise, experience, publications,
+ *  3. Lijsten       expertise, cases, experience, publications,
  *                   publicationNotes, education, additionalEducation, courses
  *
  *  Opmaak in teksten:  <em>…</em> = cursief in accentkleur
@@ -39,7 +39,14 @@ const SITE = {
   linkedinUrl: "https://www.linkedin.com/in/angie-ruiz-tapias-a456001ba/",
   instagramUrl: "https://www.instagram.com/angieruizt_/",
   instagramHandle: "@angieruizt_",
+
+  // Controleerbare gegevens voor universiteiten en overheden: ORCID en CvLAC staan onder Publicaties.
+  // CvLAC: plak hier het openbare adres van haar cv bij Minciencias. Leeg laten = niet tonen.
   orcidUrl: "https://orcid.org/0009-0003-1795-9955",
+  cvlacUrl: "",
+
+  // Vierkante pasfoto die meegaat met de knop "Guardar contacto" (.vcf, gemaakt door build.mjs)
+  contactPhoto: "images/angie-contacto.jpg",
 
   // Pad of URL naar haar cv als PDF, bv. "docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf".
   // Leeg laten = de cv-knoppen en -sectie worden niet getoond.
@@ -59,9 +66,8 @@ const SITE = {
   // Zet op false als de boeken alleen bekeken mogen worden.
   bookDownloads: true,
 
-  // Adres van haar blog. Verschijnt in de menubalk (ook het mobiele menu),
-  // als regel bij Contact en als klein linkje onder Publicaties; de gekozen
-  // taal gaat mee (?lang=es/en/nl). Leeg laten ("") = alle verwijzingen weg.
+  // Adres van haar blog. Staat alleen in de voettekst; de gekozen taal gaat mee
+  // (?lang=es/en/nl). Leeg laten ("") = geen verwijzing.
   blogUrl: "https://blog.angieruizconsulting.com/",
 
   // Jaartal in de voettekst (© 2026). Loopt in de browser vanzelf mee met het lopende jaar.
@@ -76,12 +82,14 @@ const translations = {
     "nav.career":       "Trayectoria",
     "nav.pubs":         "Publicaciones",
     "nav.edu":          "Formación",
+    "nav.cv":           "Hoja de vida",
     "nav.contact":      "Contacto",
     "nav.menu":         "Abrir menú",
     "nav.menuClose":    "Cerrar menú",
     "nav.lang":         "Idioma",
     "nav.main":         "Secciones",
     "nav.mobile":       "Menú de secciones",
+    "nav.quick":        "Contacto y hoja de vida",
     "nav.skip":         "Ir al contenido",
     "a11y.newTab":      "abre en una nueva pestaña",
     // Titel van het browsertabblad en de omschrijving voor zoekmachines & social media
@@ -100,7 +108,10 @@ const translations = {
     "hero.lede":        "Consultora socioempresarial, docente universitaria e investigadora. Conecto el análisis económico con la gestión de proyectos, alianzas y equipos en los sectores público, privado y académico.",
     "hero.cta1":        "Ver trayectoria",
     "hero.cta2":        "Contactar",
-    "hero.cv":          "Descargar hoja de vida",
+    // De knop met het cv: op telefoons vallen het voor- en achtervoegsel weg ("Hoja de vida")
+    "hero.cvPrefix":    "Descargar ",
+    "hero.cv":          "hoja de vida",
+    "hero.cvSuffix":    "",
     "cv.label":         "Hoja de vida",
     "cv.title":         "¿Desea conocer <em>mi perfil completo</em>?",
     "cv.desc":          "Descargue mi hoja de vida en PDF, en español o en inglés: formación, experiencia, publicaciones y cursos, lista para imprimir o compartir con su equipo de selección.",
@@ -134,9 +145,17 @@ const translations = {
     "areas.title":      "Dónde <em>aporto valor</em>",
     "areas.intro":      "Seis frentes en los que combino formación académica y experiencia práctica.",
 
+    "cases.label":      "Proyectos",
+    "cases.title":      "En la <em>práctica</em>",
+    "cases.intro":      "Tres trabajos concretos en el agro, el sector público y la formación de directivos.",
+    "cases.result":     "Resultado",
+
     "career.label":     "Trayectoria",
     "career.title":     "Experiencia <em>profesional</em>",
     "career.intro":     "Sector público, consultoría y academia, de lo más reciente a lo más antiguo.",
+    // {n} = aantal functies achter de knop (berekend door build.mjs)
+    "career.more":      "Ver {n} cargos anteriores",
+    "career.less":      "Ocultar cargos anteriores",
 
     "pubs.label":       "Producción académica",
     "pubs.title":       "Investigación y <em>publicaciones</em>",
@@ -145,11 +164,13 @@ const translations = {
     "pubs.read":        "Leer el libro",
     "pubs.langNote":    "",
     "pubs.pages":       "págs.",
+    "pubs.ids":         "Registro de investigadora",
     "reader.close":     "Cerrar",
     "reader.prev":      "Página anterior",
     "reader.next":      "Página siguiente",
     "reader.zoom":      "Ampliar página",
     "reader.fit":       "Ver página completa",
+    "reader.tapHint":   "Toque la página para ampliarla",
     "reader.goto":      "Ir a la página",
     "reader.pdfPrefix": "Descargar ",
     "reader.pdfSuffix": "",
@@ -169,6 +190,7 @@ const translations = {
     "edu.more":         "Formación complementaria",
     "edu.done":         "Título obtenido",
     "edu.ongoing":      "En curso",
+    "edu.license":      "Matrícula profesional n.º",
 
     "contact.label":    "Contacto",
     "contact.title":    "Abierta a nuevos <em>retos profesionales</em>",
@@ -187,9 +209,8 @@ const translations = {
     "contact.openWhatsapp": "Escribir por WhatsApp",
     "contact.waText":   "Hola Angie, vi tu portafolio profesional y me gustaría conversar contigo.",
     "contact.open":     "Abrir",
-    "contact.read":     "Leer",
     "contact.write":    "Escribir un correo",
-    "blog.hint":        "Ideas, notas y novedades en el blog",
+    "contact.save":     "Guardar contacto",
 
     "footer.top":       "Volver arriba",
 
@@ -205,12 +226,14 @@ const translations = {
     "nav.career":       "Experience",
     "nav.pubs":         "Publications",
     "nav.edu":          "Education",
+    "nav.cv":           "CV",
     "nav.contact":      "Contact",
     "nav.menu":         "Open menu",
     "nav.menuClose":    "Close menu",
     "nav.lang":         "Language",
     "nav.main":         "Sections",
     "nav.mobile":       "Section menu",
+    "nav.quick":        "Contact and CV",
     "nav.skip":         "Skip to content",
     "a11y.newTab":      "opens in a new tab",
     "meta.title":       "Angie Paola Ruiz Tapias · Economist & consultant in Barranquilla",
@@ -228,7 +251,9 @@ const translations = {
     "hero.lede":        "Socio-business consultant, university lecturer and researcher. I connect economic analysis with the management of projects, partnerships and teams across the public, private and academic sectors.",
     "hero.cta1":        "View experience",
     "hero.cta2":        "Get in touch",
+    "hero.cvPrefix":    "",
     "hero.cv":          "Download CV",
+    "hero.cvSuffix":    "",
     "cv.label":         "Curriculum vitae",
     "cv.title":         "Would you like to see <em>my full profile</em>?",
     "cv.desc":          "Download my CV as a PDF, in English or Spanish: education, experience, publications and courses, ready to print or share with your hiring team.",
@@ -262,9 +287,16 @@ const translations = {
     "areas.title":      "Where I <em>add value</em>",
     "areas.intro":      "Six fields where I combine academic training with hands-on experience.",
 
+    "cases.label":      "Projects",
+    "cases.title":      "In <em>practice</em>",
+    "cases.intro":      "Three concrete assignments in agribusiness, the public sector and executive training.",
+    "cases.result":     "Result",
+
     "career.label":     "Experience",
     "career.title":     "Professional <em>experience</em>",
     "career.intro":     "Public sector, consulting and academia, most recent first.",
+    "career.more":      "Show {n} earlier positions",
+    "career.less":      "Hide earlier positions",
 
     "pubs.label":       "Academic work",
     "pubs.title":       "Research and <em>publications</em>",
@@ -273,11 +305,13 @@ const translations = {
     "pubs.read":        "Read the book",
     "pubs.langNote":    "In Spanish",
     "pubs.pages":       "pp.",
+    "pubs.ids":         "Researcher profile",
     "reader.close":     "Close",
     "reader.prev":      "Previous page",
     "reader.next":      "Next page",
     "reader.zoom":      "Zoom in",
     "reader.fit":       "Show full page",
+    "reader.tapHint":   "Tap the page to zoom in",
     "reader.goto":      "Go to page",
     "reader.pdfPrefix": "Download ",
     "reader.pdfSuffix": "",
@@ -297,6 +331,7 @@ const translations = {
     "edu.more":         "Further training",
     "edu.done":         "Degree awarded",
     "edu.ongoing":      "In progress",
+    "edu.license":      "Professional license no.",
 
     "contact.label":    "Contact",
     "contact.title":    "Open to new <em>professional challenges</em>",
@@ -315,9 +350,8 @@ const translations = {
     "contact.openWhatsapp": "Message on WhatsApp",
     "contact.waText":   "Hello Angie, I visited your portfolio and would like to get in touch.",
     "contact.open":     "Open",
-    "contact.read":     "Read",
     "contact.write":    "Send an email",
-    "blog.hint":        "Ideas, notes and news on the blog",
+    "contact.save":     "Save contact",
 
     "footer.top":       "Back to top",
 
@@ -332,12 +366,14 @@ const translations = {
     "nav.career":       "Ervaring",
     "nav.pubs":         "Publicaties",
     "nav.edu":          "Opleiding",
+    "nav.cv":           "Cv",
     "nav.contact":      "Contact",
     "nav.menu":         "Menu openen",
     "nav.menuClose":    "Menu sluiten",
     "nav.lang":         "Taal",
     "nav.main":         "Hoofdnavigatie",
     "nav.mobile":       "Navigatiemenu",
+    "nav.quick":        "Contact en cv",
     "nav.skip":         "Naar de inhoud",
     "a11y.newTab":      "opent in een nieuw tabblad",
     "meta.title":       "Angie Paola Ruiz Tapias · Econoom & consultant in Barranquilla",
@@ -354,8 +390,10 @@ const translations = {
     "hero.eyebrow":     "Econoom · MBA · Promovendus Bedrijfspsychologie",
     "hero.lede":        "Sociaal-economisch adviseur, universitair docent en onderzoeker. Ik verbind economische analyse met het managen van projecten, samenwerkingen en teams in de publieke, private en academische sector.",
     "hero.cta1":        "Bekijk ervaring",
-    "hero.cta2":        "Contact opnemen",
-    "hero.cv":          "Engelstalig cv downloaden",
+    "hero.cta2":        "Contact",
+    "hero.cvPrefix":    "",
+    "hero.cv":          "Engelstalig cv",
+    "hero.cvSuffix":    " downloaden",
     "cv.label":         "Cv",
     "cv.title":         "Benieuwd naar <em>mijn volledige profiel</em>?",
     "cv.desc":          "Download mijn cv als PDF, in het Engels of Spaans: opleiding, ervaring, publicaties en cursussen, klaar om te printen of te delen met uw selectiecommissie.",
@@ -389,9 +427,16 @@ const translations = {
     "areas.title":      "Waar ik <em>waarde toevoeg</em>",
     "areas.intro":      "Zes terreinen waarop ik academische kennis combineer met praktijkervaring.",
 
+    "cases.label":      "Projecten",
+    "cases.title":      "In de <em>praktijk</em>",
+    "cases.intro":      "Drie concrete opdrachten in de agrosector, de publieke sector en managementonderwijs.",
+    "cases.result":     "Resultaat",
+
     "career.label":     "Ervaring",
     "career.title":     "Professionele <em>loopbaan</em>",
     "career.intro":     "Overheid, advies en onderwijs, meest recente eerst.",
+    "career.more":      "Toon {n} eerdere functies",
+    "career.less":      "Eerdere functies verbergen",
 
     "pubs.label":       "Academisch werk",
     "pubs.title":       "Onderzoek en <em>publicaties</em>",
@@ -400,11 +445,13 @@ const translations = {
     "pubs.read":        "Lees het boek",
     "pubs.langNote":    "In het Spaans",
     "pubs.pages":       "p.",
+    "pubs.ids":         "Onderzoeksprofiel",
     "reader.close":     "Sluiten",
     "reader.prev":      "Vorige pagina",
     "reader.next":      "Volgende pagina",
     "reader.zoom":      "Pagina vergroten",
     "reader.fit":       "Hele pagina tonen",
+    "reader.tapHint":   "Tik op de pagina om te vergroten",
     "reader.goto":      "Ga naar pagina",
     "reader.pdfPrefix": "",
     "reader.pdfSuffix": " downloaden",
@@ -424,6 +471,7 @@ const translations = {
     "edu.more":         "Aanvullende opleidingen",
     "edu.done":         "Diploma behaald",
     "edu.ongoing":      "Lopend",
+    "edu.license":      "Beroepsregistratie nr.",
 
     "contact.label":    "Contact",
     "contact.title":    "Open voor nieuwe <em>uitdagingen</em>",
@@ -442,9 +490,8 @@ const translations = {
     "contact.openWhatsapp": "Bericht sturen via WhatsApp",
     "contact.waText":   "Hallo Angie, ik heb je portfolio bekeken en kom graag met je in contact.",
     "contact.open":     "Openen",
-    "contact.read":     "Lezen",
     "contact.write":    "E-mail sturen",
-    "blog.hint":        "Ideeën, notities en nieuws op de blog",
+    "contact.save":     "Contact opslaan",
 
     "footer.top":       "Terug naar boven",
 
@@ -522,7 +569,54 @@ const expertise = [
   }
 ];
 
+// Praktijkvoorbeelden: één cijfer dat de schaal toont, wat haar rol was, wat het opleverde en voor wie.
+// Alleen feiten die ook in het cv staan. NOG NIET OP DE SITE: het blok verschijnt vanzelf zodra bij elk
+// project het echte resultaat staat, in één zin (Angie levert die aan):
+//   result: { es: "…", en: "…", nl: "…" }
+const cases = [
+  {
+    figure: "120",
+    unit: { es: "hectáreas", en: "hectares", nl: "hectare" },
+    title: { es: "Batata para exportación", en: "Sweet potato for export", nl: "Zoete aardappelen voor de export" },
+    text: {
+      es: "Asesoré el proyecto en una finca certificada: seguimiento, reportes técnicos y actividades de desarrollo social.",
+      en: "I advised the project on a certified farm: monitoring, technical reports and social development activities.",
+      nl: "Ik adviseerde het project op een gecertificeerde boerderij: monitoring, technische rapportages en activiteiten voor sociale ontwikkeling."
+    },
+    org: "Puro Finca S.A.S.",
+    place: "Lorica, Córdoba",
+    date: { es: "2021 – 2024", en: "2021 – 2024", nl: "2021 – 2024" }
+  },
+  {
+    figure: "5",
+    unit: { es: "municipios", en: "municipalities", nl: "gemeenten" },
+    title: { es: "Repoblamiento de peces", en: "Fish restocking", nl: "Vis uitzetten" },
+    text: {
+      es: "Coordiné el proyecto para la Gobernación y apoyé el emprendimiento juvenil desde la Secretaría de Desarrollo Económico.",
+      en: "I coordinated the project for the department government and supported youth entrepreneurship at its Economic Development Secretariat.",
+      nl: "Ik coördineerde het project voor het departement en ondersteunde jonge ondernemers vanuit de afdeling Economische Ontwikkeling."
+    },
+    org: "Gobernación del Atlántico · CINDES",
+    place: "Atlántico",
+    date: { es: "2022", en: "2022", nl: "2022" }
+  },
+  {
+    figure: "3",
+    unit: { es: "diplomados", en: "diploma programs", nl: "diplomaprogramma's" },
+    title: { es: "Formación de directivos", en: "Training for executives", nl: "Opleiding voor leidinggevenden" },
+    text: {
+      es: "Fui docente de Alta Gerencia, Finanzas para no Financieros y Direccionamiento Estratégico para Directivos, de 120 horas cada uno.",
+      en: "I taught Senior Management, Finance for Non-Financial Managers and Strategic Direction for Executives, 120 hours each.",
+      nl: "Ik gaf les in Senior Management, Financiën voor niet-financiële managers en Strategische sturing voor bestuurders, elk 120 uur."
+    },
+    org: "Grupo Educativo Avanzar S.A.S.",
+    place: "Barranquilla",
+    date: { es: "2023 – 2025", en: "2023 – 2025", nl: "2023 – 2025" }
+  }
+];
+
 // Experiencia — chronologisch op meest recente einddatum (gelijk aan het cv).
+// De eerste vijf staan open op de pagina, de rest achter een knop (VISIBLE_ROLES in build.mjs).
 const experience = [
   {
     date: { es: "Ago. 2026 – actual", en: "Aug 2026 – present", nl: "aug. 2026 – heden" },
@@ -797,6 +891,7 @@ const publicationNotes = [
 ];
 
 // Formación académica. status: "ongoing" of "done".
+// license = nummer van de matrícula profesional; staat bij de opleiding zodra het is ingevuld.
 const education = [
   {
     years: { es: "2024 – actual", en: "2024 – present", nl: "2024 – heden" },
@@ -828,7 +923,8 @@ const education = [
     status: "done",
     title: { es: "Economista", en: "Bachelor's degree in Economics", nl: "Bachelor Economie" },
     school: "Universidad del Atlántico",
-    place: { es: "Barranquilla", en: "Barranquilla", nl: "Barranquilla" }
+    place: { es: "Barranquilla", en: "Barranquilla", nl: "Barranquilla" },
+    license: ""
   }
 ];
 

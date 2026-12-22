@@ -59,11 +59,16 @@ if (!exists('translations.js') || !exists('styles.css') || !exists('app.js')) {
 const trSource = read('translations.js');
 const data = new Function(
   trSource +
-    '\nreturn { SITE, translations, expertise, experience, publications, publicationNotes, education, additionalEducation, courses };'
+    '\nreturn { SITE, translations, expertise, cases, experience, publications, publicationNotes, education, additionalEducation, courses };'
 )();
 
-const { SITE, translations, expertise, experience, publications, publicationNotes, education, additionalEducation, courses } = data;
+const { SITE, translations, expertise, cases, experience, publications, publicationNotes, education, additionalEducation, courses } = data;
 const SITE_URL = (SITE.siteUrl || 'https://angieruizconsulting.com').replace(/\/+$/, '');
+
+// Tijdlijn: zoveel functies staan open, de oudere zitten achter een knop
+const VISIBLE_ROLES = 5;
+// Breedte waarop het portret bovenaan getoond wordt (telefoon, tablet, computer): zo kiest de browser de juiste foto
+const PORTRAIT_SIZES = '(max-width:600px) min(56vw,236px), (max-width:980px) min(38vw,360px), 470px';
 
 // ── 1. STRICTE VALIDATIE VAN ALLE BESTANDEN, REEKSEN EN VERTALINGEN ──
 const validationErrors = [];
@@ -122,7 +127,7 @@ function checkTexts(value, where) {
   }
   for (const [key, child] of Object.entries(value)) checkTexts(child, `${where}.${key}`);
 }
-for (const [name, list] of Object.entries({ expertise, experience, publications, publicationNotes, education, additionalEducation, courses })) {
+for (const [name, list] of Object.entries({ expertise, cases, experience, publications, publicationNotes, education, additionalEducation, courses })) {
   checkTexts(list, name);
 }
 
@@ -131,6 +136,7 @@ if (SITE.cvUrl) requireFile(SITE.cvUrl, 'Spaans cv');
 if (SITE.cvThumb) requireFile(SITE.cvThumb, 'Spaanse cv-miniatuur');
 if (SITE.cvEnUrl) requireFile(SITE.cvEnUrl, 'Engels cv');
 if (SITE.cvEnThumb) requireFile(SITE.cvEnThumb, 'Engelse cv-miniatuur');
+if (SITE.contactPhoto) requireFile(SITE.contactPhoto, 'foto bij het contactbestand');
 
 // Controleer alle boeken, PDF's en volledige paginareeksen (01.webp .. NN.webp)
 for (const [idx, pub] of publications.entries()) {
@@ -435,6 +441,12 @@ function buildPage(lang) {
       !hasBothCvs && t(`cv.${cvKey}`),
       formatBytes(cv.size, lang),
     ].filter(Boolean);
+  // Deel van een knoptekst dat op telefoons wegvalt; voorgelezen wordt altijd de hele tekst
+  const extra = (key) => (t(key) ? `<span class="btn-extra">${esc(t(key))}</span>` : '');
+  const cvButton = (attrs) =>
+    `<a href="${hasCv ? esc(activeCv.url) : '#'}" class="btn btn-ghost"${attrs}${hasCv ? ` download="${esc(activeCv.file)}"` : ' hidden'}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          <span>${extra('hero.cvPrefix')}${esc(t('hero.cv'))}${extra('hero.cvSuffix')}</span></a>`;
   const cvOption = (key, cv, label) =>
     `<a href="${esc(cv.url)}" data-cv="${key}" lang="${key}" data-thumb="${esc(cv.thumb)}" data-file="${esc(cv.file)}" data-meta="${esc(cvMeta(cv).join('|'))}"${cvKey === key ? ' aria-current="true"' : ''}>${label}</a>`;
 
@@ -447,12 +459,46 @@ function buildPage(lang) {
     )
     .join('');
 
+  // Praktijkvoorbeelden: het hele blok verschijnt pas als bij elk project staat wat het heeft opgeleverd.
+  // Kop eerst (zo springt een schermlezer van voorbeeld naar voorbeeld); op het scherm staat het cijfer vooraan.
+  const showCases = cases.length > 0 && cases.every((c) => c.result);
+  const casesHtml = showCases
+    ? `
+  <!-- ══════════ PROYECTOS (praktijkvoorbeelden) ══════════ -->
+  <section class="cases wrap" id="proyectos" aria-labelledby="casesTitle">
+    <div class="section-head">
+      <div>
+        <p class="label reveal">${esc(t('cases.label'))}</p>
+        <h2 class="section-title reveal" id="casesTitle">${t('cases.title')}</h2>
+      </div>
+      <p class="section-intro reveal">${say('cases.intro')}</p>
+    </div>
+    <ul class="case-list">${cases
+      .map(
+        (c) =>
+          `<li class="case reveal"><h3 class="case-title">${txt(c.title)}</h3><p class="case-fig"><span class="case-num">${esc(c.figure)}</span> <span class="case-unit">${esc(L(c.unit))}</span></p><div class="case-copy"><p>${txt(c.text)}</p><p class="case-result"><strong>${esc(t('cases.result'))}:</strong> ${txt(c.result)}</p></div><p class="case-meta"><span class="case-org">${txt(c.org)}</span> <span>${esc(c.place)}</span> <span>${esc(L(c.date))}</span></p></li>`
+      )
+      .join('')}</ul>
+  </section>
+`
+    : '';
+
+  const roleHtml = (x, cls) =>
+    `<li class="t-item${cls}"><span class="t-dot" aria-hidden="true"></span><p class="t-date">${esc(L(x.date))}</p><div class="t-body"><h3 class="t-role">${txt(x.role, DOT_TIGHT)}</h3><p class="t-org">${txt(x.org)}${x.place ? `&nbsp;&#8239;<span>·&#8239; ${esc(x.place).replace(/ /g, '&nbsp;')}</span>` : ''}</p><p class="t-text">${txt(x.text)}</p></div></li>`;
+  const isNow = (x) => /actual|present|heden/i.test(L(x.date));
   const timelineHtml = experience
-    .map((x, i) => {
-      const now = i === 0 && /actual|present|heden/i.test(L(x.date));
-      return `<li class="t-item reveal${now ? ' current' : ''}"><span class="t-dot" aria-hidden="true"></span><p class="t-date">${esc(L(x.date))}</p><div class="t-body"><h3 class="t-role">${txt(x.role, DOT_TIGHT)}</h3><p class="t-org">${txt(x.org)}${x.place ? `&nbsp;&#8239;<span>·&#8239; ${esc(x.place).replace(/ /g, '&nbsp;')}</span>` : ''}</p><p class="t-text">${txt(x.text)}</p></div></li>`;
-    })
+    .slice(0, VISIBLE_ROLES)
+    .map((x, i) => roleHtml(x, ` reveal${i === 0 && isNow(x) ? ' current' : ''}`))
     .join('');
+  // De oudere functies staan gewoon in de pagina (ook voor zoekmachines en zonder JavaScript), dichtgeklapt
+  const olderRoles = experience.slice(VISIBLE_ROLES);
+  const olderYears = olderRoles.flatMap((x) => L(x.date).match(/\d{4}/g) || []).map(Number);
+  const olderHtml = olderRoles.length
+    ? `<details class="t-more" id="timelineMore">
+        <summary class="t-more-row reveal"><span class="t-date">${Math.min(...olderYears)} – ${Math.max(...olderYears)}</span> <span class="btn btn-ghost t-more-btn"><span class="when-closed">${esc(t('career.more').replace('{n}', olderRoles.length))}</span> <span class="when-open">${esc(t('career.less'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></span></summary>
+        <ol class="timeline" start="${VISIBLE_ROLES + 1}">${olderRoles.map((x) => roleHtml(x, '')).join('')}</ol>
+      </details>`
+    : '';
 
   const hasPdfs = Boolean(SITE.bookDownloads && publications.some((b) => b.pdf));
   const langNote = t('pubs.langNote');
@@ -498,7 +544,7 @@ function buildPage(lang) {
   const degreesHtml = education
     .map((d) => {
       const ongoing = d.status === 'ongoing';
-      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span> <span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)}${DOT}${esc(L(d.place))}</p></li>`;
+      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span> <span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)}${DOT}${esc(L(d.place))}</p>${d.license ? `<p class="degree-license">${esc(t('edu.license'))}&nbsp;${esc(d.license)}</p>` : ''}</li>`;
     })
     .join('');
 
@@ -519,8 +565,14 @@ function buildPage(lang) {
   const extArrow = (sw = 2) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
 
-  // Het pijltje zit vast aan het laatste woord, zodat het nooit alleen op een nieuwe regel staat
-  const blogHint = esc(t('blog.hint')).replace(/(\S+)$/, `<span class="nw">$1${extArrow(1.8)}</span>`);
+  // Onderzoeksprofielen: alleen wat in translations.js is ingevuld. Het nummer breekt niet af en houdt zijn pijltje bij zich.
+  const researchIds = [
+    ['ORCID', SITE.orcidUrl, (SITE.orcidUrl || '').split('/').pop()],
+    ['CvLAC', SITE.cvlacUrl, 'Minciencias'],
+  ].filter(([, url]) => url);
+  const researchIdsHtml = researchIds
+    .map(([name, url, label]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${name} <span class="nw">${esc(label)}${extArrow(1.8)}</span>${newTabSr}</a>`)
+    .join(' ');
 
   const bookCount = publications.length;
 
@@ -582,7 +634,7 @@ ${buildJsonLd(lang, t)}
 <link rel="preload" href="${a('fonts/instrument-sans.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" type="image/webp" fetchpriority="high"
       imagesrcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w"
-      imagesizes="(max-width:600px) min(56vw,236px), (max-width:980px) min(58vw,360px), 470px">
+      imagesizes="${PORTRAIT_SIZES}">
 
 <link rel="stylesheet" href="${a(`styles.css?v=${vCss}`)}">
 </head>
@@ -604,8 +656,8 @@ ${buildJsonLd(lang, t)}
       <a href="#trayectoria">${esc(t('nav.career'))}</a>
       <a href="#publicaciones">${esc(t('nav.pubs'))}</a>
       <a href="#formacion">${esc(t('nav.edu'))}</a>
+      <a href="#hoja-de-vida"${hasCv ? '' : ' hidden'}>${esc(t('nav.cv'))}</a>
       <a href="#contacto">${esc(t('nav.contact'))}</a>
-      <a class="nav-ext" href="${esc(blogHref)}" target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(2)}${newTabSr}</a>
     </nav>
     <div class="lang" role="group" aria-label="${esc(t('nav.lang'))}">
       ${LANGS.map(
@@ -629,9 +681,15 @@ ${buildJsonLd(lang, t)}
     <a href="#trayectoria" style="--i:1">${esc(t('nav.career'))}</a>
     <a href="#publicaciones" style="--i:2">${esc(t('nav.pubs'))}</a>
     <a href="#formacion" style="--i:3">${esc(t('nav.edu'))}</a>
-    <a href="#contacto" style="--i:4">${esc(t('nav.contact'))}</a>
-    <a class="nav-ext" href="${esc(blogHref)}" style="--i:5" target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(1.5)}${newTabSr}</a>
+    <a href="#hoja-de-vida" style="--i:4"${hasCv ? '' : ' hidden'}>${esc(t('nav.cv'))}</a>
+    <a href="#contacto" style="--i:5">${esc(t('nav.contact'))}</a>
   </div>
+</nav>
+
+<!-- Telefoons: contact en cv blijven onder in beeld zolang ze niet al op het scherm staan (app.js) -->
+<nav class="quick" id="quickBar" aria-label="${esc(t('nav.quick'))}">
+  <a href="#contacto" class="btn btn-solid"><span>${esc(t('hero.cta2'))}</span></a>
+  ${cvButton('')}
 </nav>
 
 <main id="inicio">
@@ -645,13 +703,11 @@ ${buildJsonLd(lang, t)}
         <span class="line"><em class="line-inner" style="--d:.4s">${esc(SITE.familyName)}</em></span>
       </h1>
       <p class="hero-lede load-in" style="--d:.6s">${glue(t('hero.lede'))}</p>
-      <div class="hero-actions load-in" style="--d:.72s">
-        <a href="#trayectoria" class="btn btn-solid"><span>${esc(t('hero.cta1'))}</span>
+      <div class="hero-actions load-in" id="heroActions" style="--d:.72s">
+        <a href="#contacto" class="btn btn-solid"><span>${esc(t('hero.cta2'))}</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="#contacto" class="btn btn-ghost"><span>${esc(t('hero.cta2'))}</span></a>
-        <a href="${hasCv ? esc(activeCv.url) : '#'}" class="btn btn-link" id="cvBtn"${hasCv ? ` download="${esc(activeCv.file)}"` : ' hidden'}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-          <span>${esc(t('hero.cv'))}</span></a>
+        ${cvButton(' id="cvBtn"')}
+        <a href="#trayectoria" class="btn btn-link"><span>${esc(t('hero.cta1'))}</span></a>
       </div>
       <ul class="hero-facts load-in" style="--d:.84s">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.3"/></svg>${esc(SITE.location)}</li>
@@ -663,7 +719,7 @@ ${buildJsonLd(lang, t)}
       <div class="arch">
         <div class="arch-media" data-parallax=".07">
           <picture>
-            <source type="image/webp" sizes="(max-width:600px) min(56vw,236px), (max-width:980px) min(58vw,360px), 470px"
+            <source type="image/webp" sizes="${PORTRAIT_SIZES}"
                     srcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w">
             <img src="${a('images/angie-retrato.jpg')}" width="1080" height="1440" fetchpriority="high" decoding="async"
                  alt="${esc(t('hero.alt'))}">
@@ -726,7 +782,7 @@ ${buildJsonLd(lang, t)}
       <div class="areas-grid">${areasHtml}</div>
     </div>
   </section>
-
+${casesHtml}
   <!-- ══════════ TRAYECTORIA ══════════ -->
   <section class="career wrap" id="trayectoria" aria-labelledby="careerTitle">
     <div class="section-head">
@@ -739,6 +795,7 @@ ${buildJsonLd(lang, t)}
     <div class="timeline-wrap">
       <div class="timeline-rail" id="timelineRail" aria-hidden="true"><span class="timeline-fill" id="timelineFill"></span></div>
       <ol class="timeline">${timelineHtml}</ol>
+      ${olderHtml}
     </div>
   </section>
 
@@ -753,9 +810,7 @@ ${buildJsonLd(lang, t)}
     </div>
     <div class="books">${booksHtml}</div>
     <ul class="pub-notes">${pubNotesHtml}</ul>
-    <p class="blog-hint reveal"${blogHref ? '' : ' hidden'}>
-      <a class="blog-link" href="${esc(blogHref)}" target="_blank" rel="noopener"><span>${blogHint}</span>${newTabSr}</a>
-    </p>
+    <p class="pub-ids reveal"${researchIds.length ? '' : ' hidden'}><span class="pub-ids-label">${esc(t('pubs.ids'))}</span> ${researchIdsHtml}</p>
   </section>
 
   <!-- ══════════ FORMACIÓN ══════════ -->
@@ -822,6 +877,9 @@ ${buildJsonLd(lang, t)}
           <a class="btn btn-solid" href="mailto:${esc(SITE.email)}"><span>${esc(t('contact.write'))}</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           <a class="btn btn-ghost" href="${esc(waHref)}" target="_blank" rel="noopener"><span>${esc(t('contact.whatsapp'))}</span>${newTabSr}</a>
+          <a class="btn btn-link" href="${esc(a(vcardPath(lang)))}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="8" r="3.4"/><path d="M3.8 19.5c.5-3.6 3-5.6 6.2-5.6 1.3 0 2.5.3 3.5 1M18 14v6M15 17h6"/></svg>
+            <span>${esc(t('contact.save'))}</span></a>
         </div>
       </div>
       <ul class="c-list reveal">
@@ -857,14 +915,6 @@ ${buildJsonLd(lang, t)}
               ${extArrow(1.8)}</a>
           </span>
         </li>
-        <li class="c-item"${blogHref ? '' : ' hidden'}>
-          <span class="c-label">Blog</span>
-          <a class="c-value" href="${esc(blogHref)}" target="_blank" rel="noopener"><span class="sr-only">Blog: </span>blog.angieruizconsulting.com${newTabSr}</a>
-          <span class="c-actions">
-            <a class="pill" href="${esc(blogHref)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span>${esc(t('contact.read'))}</span>
-              ${extArrow(1.8)}</a>
-          </span>
-        </li>
         <li class="c-item">
           <span class="c-label">${esc(t('contact.location'))}</span>
           <span class="c-value">${esc(SITE.location)}</span>
@@ -896,6 +946,7 @@ ${hasPdfs ? `  <p class="sr-only" id="readerHint">${esc(t('reader.srHint'))}</p>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <div class="reader-pages" id="readerPages"></div>
+    <p class="reader-tap" aria-hidden="true">${esc(t('reader.tapHint'))}</p>
     <button type="button" class="r-btn reader-side next" data-dir="1" aria-label="${esc(t('reader.next'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
@@ -941,6 +992,43 @@ ${hasPdfs ? `  <p class="sr-only" id="readerHint">${esc(t('reader.srHint'))}</p>
 </body>
 </html>
 `;
+}
+
+// Contactbestand voor de knop "Guardar contacto": op een telefoon opent het als nieuw contact, met pasfoto.
+// vCard 3.0, omdat iPhone, Android, Outlook en Gmail die allemaal lezen. Eén per taal vanwege de functietitel.
+const vcardPath = (lang) => `docs/Angie-Paola-Ruiz-Tapias${lang === 'es' ? '' : `-${lang}`}.vcf`;
+function buildVcard(lang) {
+  const v = (text) => String(text).replace(/[\\;,]/g, '\\$&');
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `N:${v(SITE.familyName)};${v(SITE.givenName)};;;`,
+    `FN:${v(SITE.authorName)}`,
+    `TITLE:${v(translations[lang]['meta.jobTitle'])}`,
+    `TEL;TYPE=CELL:${SITE.phone}`,
+    `EMAIL;TYPE=INTERNET:${SITE.email}`,
+    `ADR;TYPE=WORK:;;;${SITE.location.split(', ').map(v).join(';;;')}`,
+    `URL:${pageUrlFor(lang)}`,
+    `X-SOCIALPROFILE;TYPE=linkedin:${SITE.linkedinUrl}`,
+    SITE.contactPhoto && `PHOTO;ENCODING=b;TYPE=JPEG:${fs.readFileSync(path.join(ROOT, SITE.contactPhoto)).toString('base64')}`,
+    'END:VCARD',
+  ].filter(Boolean);
+  // De norm vraagt regels van hoogstens 75 bytes; een vervolgregel begint met een spatie
+  const fold = (line) => {
+    const parts = [''];
+    let bytes = 0;
+    for (const char of line) {
+      const size = Buffer.byteLength(char);
+      if (bytes + size > 75) {
+        parts.push(' ');
+        bytes = 1;
+      }
+      parts[parts.length - 1] += char;
+      bytes += size;
+    }
+    return parts.join('\r\n');
+  };
+  return lines.map((line) => `${fold(line)}\r\n`).join('');
 }
 
 function build404() {
@@ -1079,6 +1167,8 @@ ${LANGS.map((l) => `/${l === 'es' ? '' : `${l}/`}\n  Cache-Control: public, max-
 /docs/*
   Cache-Control: public, max-age=86400
 ${cvRules}
+# Contactbestand: met dit type opent een telefoon het direct als nieuw contact.
+${LANGS.map((l) => `/${vcardPath(l)}\n  Content-Type: text/vcard; charset=utf-8\n`).join('')}
 /favicon.ico
   Cache-Control: public, max-age=604800
 /favicon.svg
@@ -1106,6 +1196,7 @@ const generated = {
   'en/index.html': buildPage('en'),
   'nl/index.html': buildPage('nl'),
   '404.html': build404(),
+  ...Object.fromEntries(LANGS.map((l) => [vcardPath(l), buildVcard(l)])),
   'sitemap.xml': buildSitemap(),
   _headers: buildHeaders(),
   _redirects: buildRedirects(),
