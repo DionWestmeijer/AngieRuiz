@@ -540,7 +540,7 @@ const experience = [
     role: {
       es: "Profesional de Apoyo a la Gestión · Supervisión de Contratos y Convenios",
       en: "Management Support Professional · Contract and Agreement Supervision",
-      nl: "Beleidsmedewerker · Toezicht op contracten en convenanten"
+      nl: "Stafmedewerker · Toezicht op contracten en convenanten"
     },
     org: "Puerta de Oro Empresa de Desarrollo Caribe S.A.S.",
     place: "Barranquilla",
@@ -837,7 +837,7 @@ const additionalEducation = [
   {
     years: { es: "2022 – actual", en: "2022 – present", nl: "2022 – heden" },
     title: {
-      es: "Cursando Contaduría Pública (6.º semestre) e Inglés (3.º semestre)",
+      es: "Cursando Contaduría Pública (sexto semestre) e Inglés (tercer semestre)",
       en: "In progress: Public Accounting (6th semester) and English (3rd semester)",
       nl: "Lopend: Accountancy (6e semester) en Engels (3e semester)"
     },

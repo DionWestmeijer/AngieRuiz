@@ -81,8 +81,10 @@
         var qs = sp.toString();
         if (qs) dest += '?' + qs;
       } catch (err) {}
+      // Het anker gaat alleen mee zolang de bezoeker nog bij het begin van dat onderdeel staat. Wie verder las,
+      // zou in de andere taal anders weer naar dat begin springen.
       var target = location.hash.length > 1 && $(location.hash.slice(1));
-      if (target && Math.abs(target.getBoundingClientRect().top) < 220) dest += location.hash;
+      if (target && header && Math.abs(target.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 40) dest += location.hash;
       location.href = dest;
     });
   });
@@ -156,7 +158,7 @@
     parallax = [].slice.call(document.querySelectorAll('[data-parallax]'));
     dots = [].slice.call(document.querySelectorAll('.t-dot'));
     navLinks = [].slice.call(document.querySelectorAll('.nav a, .mobile-nav a'));
-    sections = ['perfil', 'trayectoria', 'publicaciones', 'formacion', 'contacto'].map($);
+    sections = ['perfil', 'trayectoria', 'publicaciones', 'formacion', 'hoja-de-vida', 'contacto'].map($);
     lastLit = -1; lastCurrent = null;
   }
 
@@ -817,10 +819,7 @@
         targetY = parsed.y;
       }
       if (targetY > 0) {
-        // Direct verspringen, zonder de vloeiende scroll uit de stylesheet (oudere browsers kennen 'instant' niet)
-        root.style.scrollBehavior = 'auto';
         window.scrollTo(0, targetY);
-        root.style.scrollBehavior = '';
         restoredScroll = true;
       }
     }
@@ -837,6 +836,11 @@
   update();
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('load', onScroll);
+  // Vloeiend scrollen begint pas bij de eerste klik op een geladen pagina. Een directe link (#contacto) springt zo
+  // meteen naar de goede plek en de browser houdt die vast, ook als de lettertypen later komen en de tekst verschuift.
+  document.addEventListener('click', function () {
+    if (document.readyState === 'complete') root.classList.add('smooth');
+  }, true);
   // Herladen met een open boek: weer openen op dezelfde pagina, zodat ook sluiten en "terug" blijven kloppen
   if (!IS_FILE && history.state && history.state.arReader) openReader(history.state.bookIdx, history.state.page, true);
 })();

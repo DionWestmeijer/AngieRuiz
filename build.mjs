@@ -221,7 +221,7 @@ const DOT_TIGHT = '&nbsp;· ';
 const glue = (html, dot = DOT) =>
   html
     .replace(/ · /g, dot)
-    .replace(/(\d(?:\.º|e|th|rd)?) (h|horas|hours|uur|hectáreas|hectare|semestre|semester)\b/g, '$1&nbsp;$2')
+    .replace(/(\d(?:e|th|rd)?) (h|horas|hours|uur|hectáreas|hectare|semester)\b/g, '$1&nbsp;$2')
     .replace(/\b(\d{4}) (y|and|en) (\d{4})\b/g, '$1&nbsp;$2&nbsp;$3')
     .replace(/\b(?:co|on|in|hands)-[a-z]+/gi, '<span class="nw">$&</span>');
 

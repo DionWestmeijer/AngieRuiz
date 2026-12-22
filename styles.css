@@ -77,10 +77,11 @@
 html{
   scrollbar-color:color-mix(in srgb,var(--muted) 50%,transparent) transparent;
   scrollbar-gutter:stable;
-  scroll-behavior:smooth;
   scroll-padding-top:calc(var(--header-h) + 16px);
   -webkit-text-size-adjust:100%;
 }
+/* Komt er bij de eerste klik bij (app.js): bij het openen van een directe link hoort de pagina niet te glijden */
+html.smooth{scroll-behavior:smooth}
 body{
   margin:0;background:var(--paper);color:var(--ink);
   font-family:var(--font-body);font-size:var(--step-0);line-height:1.65;
@@ -142,7 +143,7 @@ p{margin:0}
 }
 .site-header.scrolled{
   background:var(--paper);
-  background:color-mix(in srgb,var(--paper) 84%,transparent);
+  background:color-mix(in srgb,var(--paper) 90%,transparent);
   -webkit-backdrop-filter:saturate(1.2) blur(14px);backdrop-filter:saturate(1.2) blur(14px);
   box-shadow:0 1px 0 var(--line);
 }
@@ -341,6 +342,7 @@ p{margin:0}
   max-width:56rem;margin:0;font-family:var(--font-display);font-weight:400;
   font-size:clamp(1.6rem,1.05rem + 2.5vw,3.15rem);line-height:1.24;letter-spacing:-.012em;text-wrap:pretty;
 }
+.statement-text .sr-only{-webkit-user-select:none;user-select:none} /* anders staat de zin bij kopiëren dubbel */
 .statement-text .w{transition:color .4s ease}
 .fx .statement-text .w:not(.on){color:var(--stmt-dim)}
 
@@ -871,7 +873,7 @@ p{margin:0}
 
 /* ── Minder beweging ───────────────────────────────────── */
 @media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
+  html.smooth{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
 }
 
