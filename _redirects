@@ -1,0 +1,13 @@
+# Doorverwijzingen voor Cloudflare (Workers Static Assets).
+# Dit bestand wordt automatisch bijgewerkt door build.mjs.
+
+# Zelfde pagina, ander adres: blijvend (301), zodat zoekmachines per taal één adres bewaren.
+/index.html / 301
+/en /en/ 301
+/en/index.html /en/ 301
+/nl /nl/ 301
+/nl/index.html /nl/ 301
+
+# Spaans staat op de hoofdpagina, maar /es ligt voor de hand naast /en/ en /nl/.
+/es /?lang=es 302
+/es/ /?lang=es 302

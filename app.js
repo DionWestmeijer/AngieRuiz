@@ -5,7 +5,7 @@
 
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var fx = !reduce;
+  var fx = !reduce && !root.hasAttribute('data-bot'); // zoekmachines scrollen niet: die krijgen meteen alles
   var STORE_KEY = 'ar-portfolio-lang';
   var SCROLL_KEY = 'ar-portfolio-scroll';
   var BASE = root.getAttribute('data-base') || '';
@@ -24,6 +24,15 @@
   }
   // Klik met een toets of de middelste muisknop: de browser opent de link zelf (nieuw tabblad)
   function opensElsewhere(e) { return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1; }
+
+  // Focus verplaatsen zonder te scrollen. Wie met muis of vinger werkt, krijgt daarbij geen focusrand (Safari toont
+  // die anders toch); wie het toetsenbord gebruikt altijd wel. Wat het laatst gebruikt is, telt.
+  var usesPointer = false;
+  document.addEventListener('pointerdown', function () { usesPointer = true; }, true);
+  document.addEventListener('keydown', function () { usesPointer = false; }, true);
+  function moveFocus(el) {
+    el.focus(usesPointer ? { preventScroll: true, focusVisible: false } : { preventScroll: true });
+  }
 
   // ── Taalkeuze (echte links, versterkt met voorkeur + positiebehoud) ──
   // Positie vastleggen voor de taalwissel. Alle taalversies hebben exact dezelfde opbouw
@@ -90,23 +99,24 @@
     });
   }
 
-  function checkReveals(vh) {
+  // Aan het einde van de pagina verschijnt alles: verder scrollen kan dan niet (heel hoge vensters)
+  function checkReveals(vh, atEnd) {
     if (!pending.length) return;
     pending = pending.filter(function (n) {
-      if (n.getBoundingClientRect().top < vh * 0.9) { n.classList.add('in'); return false; }
+      if (atEnd || n.getBoundingClientRect().top < vh * 0.9) { n.classList.add('in'); return false; }
       return true;
     });
   }
 
   // ── Tellers ──
+  // De tekst in de pagina blijft altijd het echte cijfer (voor zoekmachines, schermlezers en kopiëren);
+  // tijdens het oplopen toont de stylesheet het tussengetal uit data-now eroverheen.
   var counters = [];
 
   function setupCounters() {
     if (!fx) return;
     document.querySelectorAll('[data-count]').forEach(function (n) {
-      if (n.getBoundingClientRect().top < window.innerHeight) return;
-      n.textContent = '0';
-      counters.push(n);
+      if (n.getBoundingClientRect().top >= window.innerHeight) counters.push(n);
     });
   }
 
@@ -114,12 +124,13 @@
     if (!counters.length) return;
     counters = counters.filter(function (n) {
       if (n.getBoundingClientRect().top > vh * 0.97) return true;
-      var target = parseInt(n.getAttribute('data-count'), 10);
+      var target = parseInt(n.textContent, 10);
       var t0 = performance.now(), dur = 1500;
       (function step(now) {
         var p = Math.min(1, Math.max(0, (now - t0) / dur));
-        n.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
-        if (p < 1) requestAnimationFrame(step);
+        if (p === 1) { n.removeAttribute('data-now'); return; }
+        n.setAttribute('data-now', Math.round(target * (1 - Math.pow(1 - p, 3))));
+        requestAnimationFrame(step);
       })(t0);
       return false;
     });
@@ -131,9 +142,18 @@
   var stmtBox = $('statementBox'), rail = $('timelineRail'), fill = $('timelineFill');
   var lastLit = -1, lastBar = -1, lastCurrent = null;
 
+  // Kernzin: de woorden kleuren mee met het scrollen. In de HTML staat de zin één keer; hier komt er een
+  // versie per woord naast. Schermlezers houden de hele zin, anders lezen sommige elk woord los voor.
+  function splitStatement() {
+    if (!fx || !stmtBox) return;
+    var text = stmtBox.textContent.trim();
+    stmtBox.innerHTML = '<span class="sr-only">' + esc(text) + '</span><span aria-hidden="true">' +
+      text.split(/\s+/).map(function (w) { return '<span class="w">' + esc(w) + '</span>'; }).join(' ') + '</span>';
+    words = [].slice.call(stmtBox.querySelectorAll('.w'));
+  }
+
   function collect() {
     parallax = [].slice.call(document.querySelectorAll('[data-parallax]'));
-    words = [].slice.call(document.querySelectorAll('#statementWords .w'));
     dots = [].slice.call(document.querySelectorAll('.t-dot'));
     navLinks = [].slice.call(document.querySelectorAll('.nav a, .mobile-nav a'));
     sections = ['perfil', 'trayectoria', 'publicaciones', 'formacion', 'contacto'].map($);
@@ -149,14 +169,14 @@
     ticking = false;
     var y = window.pageYOffset || document.documentElement.scrollTop;
     var vh = window.innerHeight;
-    var max = document.documentElement.scrollHeight - vh;
+    var max = document.documentElement.scrollHeight - vh, atEnd = y >= max - 4;
 
     var prog = max > 0 ? Math.round(clamp01(y / max) * 1000) / 1000 : 0;
     if (prog !== lastBar) { lastBar = prog; if (bar) bar.style.transform = 'scaleX(' + prog + ')'; }
     if (header) header.classList.toggle('scrolled', y > 24);
 
     if (fx) {
-      checkReveals(vh);
+      checkReveals(vh, atEnd);
       checkCounters(vh);
 
       parallax.forEach(function (n) {
@@ -188,7 +208,7 @@
     }
 
     var current = '';
-    if (max > 0 && y >= max - 4) {
+    if (max > 0 && atEnd) {
       current = 'contacto';
     } else {
       sections.forEach(function (s) { if (s && s.getBoundingClientRect().top <= vh * 0.4) current = s.id; });
@@ -224,7 +244,7 @@
     });
     if (header) header.classList.toggle('menu-open', open);
     document.body.style.overflow = open || book ? 'hidden' : '';
-    if (!open && restoreFocus) menuBtn.focus({ preventScroll: true });
+    if (!open && restoreFocus) moveFocus(menuBtn);
   }
   if (menuBtn && mnav) {
     menuBtn.addEventListener('click', function () { setMenu(!menuOpen()); });
@@ -520,7 +540,7 @@
       reader.classList.add('open');
       openRaf = requestAnimationFrame(function () {
         openRaf = 0;
-        if (book && $('readerClose')) $('readerClose').focus({ preventScroll: true });
+        if (book && $('readerClose')) moveFocus($('readerClose'));
       });
     });
   }
@@ -546,7 +566,7 @@
     } else if (fromPopstate) {
       pushedHistory = false;
     }
-    if (lastFocus) lastFocus.focus({ preventScroll: true });
+    if (lastFocus) moveFocus(lastFocus);
     closeTimer = setTimeout(function () { if (!book) { reader.hidden = true; rPages.innerHTML = ''; } }, 380);
   }
 
@@ -732,7 +752,7 @@
 
   // ── Afdrukken: alles tonen en cijfers op hun eindwaarde ──
   window.addEventListener('beforeprint', function () {
-    document.querySelectorAll('[data-count]').forEach(function (n) { n.textContent = n.getAttribute('data-count'); });
+    document.querySelectorAll('[data-now]').forEach(function (n) { n.removeAttribute('data-now'); });
     counters = [];
     pending.forEach(function (n) { n.classList.add('in'); });
     pending = [];
@@ -797,12 +817,16 @@
         targetY = parsed.y;
       }
       if (targetY > 0) {
-        window.scrollTo({ top: targetY, behavior: 'instant' });
+        // Direct verspringen, zonder de vloeiende scroll uit de stylesheet (oudere browsers kennen 'instant' niet)
+        root.style.scrollBehavior = 'auto';
+        window.scrollTo(0, targetY);
+        root.style.scrollBehavior = '';
         restoredScroll = true;
       }
     }
   } catch (e) {}
 
+  splitStatement();
   collect();
   setupReveals();
   if (!restoredScroll) setupCounters();

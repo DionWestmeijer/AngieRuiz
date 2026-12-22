@@ -24,6 +24,7 @@ const SITE = {
   siteUrl: "https://angieruizconsulting.com",
   siteName: "Angie Ruiz Consulting",
   authorName: "Angie Paola Ruiz Tapias",
+  shortName: "Angie Ruiz Tapias", // naast het logo, en als tweede naam voor zoekmachines
   givenName: "Angie Paola",
   familyName: "Ruiz Tapias",
 
@@ -84,7 +85,7 @@ const translations = {
     "nav.skip":         "Ir al contenido",
     "a11y.newTab":      "abre en una nueva pestaña",
     // Titel van het browsertabblad en de omschrijving voor zoekmachines & social media
-    "meta.title":       "Angie Paola Ruiz Tapias · Economista, MBA y consultora",
+    "meta.title":       "Angie Paola Ruiz Tapias · Economista y consultora, Barranquilla",
     "meta.desc":        "Economista y MBA en Barranquilla, Colombia: consultoría socioempresarial, gestión de proyectos, contratación pública y docencia universitaria.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Economista, MBA",
     "meta.ogDesc":      "Consultoría socioempresarial, gestión de proyectos, contratación pública y docencia universitaria.",
@@ -212,7 +213,7 @@ const translations = {
     "nav.mobile":       "Section menu",
     "nav.skip":         "Skip to content",
     "a11y.newTab":      "opens in a new tab",
-    "meta.title":       "Angie Paola Ruiz Tapias · Economist, MBA and consultant",
+    "meta.title":       "Angie Paola Ruiz Tapias · Economist & consultant in Barranquilla",
     "meta.desc":        "Economist and MBA in Barranquilla, Colombia: socio-business consulting, project management, public procurement and university teaching.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Economist, MBA",
     "meta.ogDesc":      "Socio-business consulting, project management, public procurement and university teaching.",
@@ -339,7 +340,7 @@ const translations = {
     "nav.mobile":       "Navigatiemenu",
     "nav.skip":         "Naar de inhoud",
     "a11y.newTab":      "opent in een nieuw tabblad",
-    "meta.title":       "Angie Paola Ruiz Tapias · Econoom, MBA en consultant",
+    "meta.title":       "Angie Paola Ruiz Tapias · Econoom & consultant in Barranquilla",
     "meta.desc":        "Econoom en MBA in Barranquilla, Colombia: sociaal-economisch advies, projectmanagement, overheidscontracten en universitair onderwijs.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Econoom, MBA",
     "meta.ogDesc":      "Sociaal-economisch advies, projectmanagement, overheidscontracten en universitair onderwijs.",

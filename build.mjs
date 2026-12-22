@@ -216,12 +216,13 @@ function pageUrlFor(lang) {
 const DOT = '&nbsp;&#8239;·&#8239; ';
 const DOT_TIGHT = '&nbsp;· ';
 
-// Lopende tekst: scheidingspunten als hierboven, een getal blijft bij zijn eenheid en korte samenstellingen
-// (co-authored, on-site, hands-on) breken niet op het koppelteken.
+// Lopende tekst: scheidingspunten als hierboven, een getal blijft bij zijn eenheid, twee jaartallen ("2025 en 2026")
+// blijven bij elkaar en korte samenstellingen (co-authored, on-site, hands-on) breken niet op het koppelteken.
 const glue = (html, dot = DOT) =>
   html
     .replace(/ · /g, dot)
     .replace(/(\d(?:\.º|e|th|rd)?) (h|horas|hours|uur|hectáreas|hectare|semestre|semester)\b/g, '$1&nbsp;$2')
+    .replace(/\b(\d{4}) (y|and|en) (\d{4})\b/g, '$1&nbsp;$2&nbsp;$3')
     .replace(/\b(?:co|on|in|hands)-[a-z]+/gi, '<span class="nw">$&</span>');
 
 // Inline-scripts staan hier leesbaar en komen als één regel in de pagina (elke regel eindigt dus op ; , { of }).
@@ -241,6 +242,10 @@ const HEAD_INIT_SCRIPT = oneLine(String.raw`
     try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}
     try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}
     if(t==='light'||t==='dark')r.setAttribute('data-theme',t);
+    // Zoekmachines en linkvoorbeelden: zelfde inhoud, maar niet doorsturen en geen animaties (ze scrollen niet).
+    // Telefoons van het merk Cubot hebben ook "bot" in hun naam, maar daar zit gewoon een bezoeker achter.
+    var bot=/bot|crawl|spider|slurp|preview|facebookexternalhit|inspectiontool|googleother/i.test(navigator.userAgent.replace(/cubot/ig,''));
+    if(bot)r.setAttribute('data-bot','');
     // Taal: 1) ?lang= (alleen dit bezoek, overige parameters blijven), 2) eerder gekozen taal, 3) browsertaal.
     // De laatste twee gelden alleen op / en niet voor zoekmachines of bij klikken binnen de site.
     if(location.protocol!=='file:'){
@@ -252,8 +257,7 @@ const HEAD_INIT_SCRIPT = oneLine(String.raw`
         location.replace(u+location.hash);
       };
       if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}
-      else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&
-      !/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed|inspectiontool|googleother/i.test(navigator.userAgent)){
+      else if(r.lang==='es'&&!bot&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)){
         if(sl==='en'||sl==='nl'){go(sl);}
         else if(!sl){
           var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';
@@ -266,8 +270,10 @@ const HEAD_INIT_SCRIPT = oneLine(String.raw`
         }
       }
     }
+    // Laadt app.js niet (haperende verbinding), dan doet de menuknop niets: toon het menu van de versie zonder JavaScript
+    addEventListener('error',function(e){if(e.target.tagName==='SCRIPT')r.classList.add('no-js');},true);
     // Openingsanimatie: niet bij "minder beweging" en niet na een taalwissel
-    if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');
+    if(!bot&&!sy&&!matchMedia('(prefers-reduced-motion:reduce)').matches)r.classList.add('motion');
   })();`);
 
 // Teksten van de 404-pagina die het script nodig heeft: EN en NL (Spaans staat in de HTML)
@@ -309,6 +315,8 @@ function buildJsonLd(lang, t) {
       '@id': `${SITE_URL}/#${b.id || `book-${i + 1}`}`,
       name: b.title,
       ...(b.subtitle ? { alternativeHeadline: b.subtitle } : {}),
+      ...(b.summary ? { description: b.summary[lang] } : {}),
+      ...(b.folder ? { image: `${SITE_URL}/libros/${b.folder}/01.webp` } : {}),
       isbn: b.isbn,
       datePublished: b.year,
       inLanguage: 'es',
@@ -342,15 +350,17 @@ function buildJsonLd(lang, t) {
         '@type': 'Person',
         '@id': `${SITE_URL}/#angie`,
         name: SITE.authorName,
+        alternateName: SITE.shortName,
         givenName: SITE.givenName,
         familyName: SITE.familyName,
         jobTitle: t('meta.jobTitle'),
         description: t('meta.ldDesc'),
-        image: `${SITE_URL}/images/angie-retrato.jpg`,
+        image: [`${SITE_URL}/images/angie-retrato.jpg`, `${SITE_URL}/images/angie-auditorio.jpg`],
         url: `${SITE_URL}/`,
         email: `mailto:${SITE.email}`,
         address: { '@type': 'PostalAddress', addressLocality: 'Barranquilla', addressCountry: 'CO' },
         knowsLanguage: ['es', 'en'],
+        knowsAbout: expertise.map((item) => item.title[lang]),
         alumniOf: [
           { '@type': 'CollegeOrUniversity', name: 'Universidad del Atlántico' },
           { '@type': 'CollegeOrUniversity', name: 'Universidad Autónoma del Caribe' },
@@ -428,13 +438,8 @@ function buildPage(lang) {
   const cvOption = (key, cv, label) =>
     `<a href="${esc(cv.url)}" data-cv="${key}" lang="${key}" data-thumb="${esc(cv.thumb)}" data-file="${esc(cv.file)}" data-meta="${esc(cvMeta(cv).join('|'))}"${cvKey === key ? ' aria-current="true"' : ''}>${label}</a>`;
 
-  // Voorgerenderde secties
-  const statementWordsHtml = t('statement.text')
-    .trim()
-    .split(/\s+/)
-    .map((w) => `<span class="w">${esc(w)}</span>`)
-    .join(' ');
-
+  // Voorgerenderde secties. De spatie tussen twee <span>'s is op de pagina onzichtbaar, maar voorkomt dat
+  // zoekmachines en leesweergaves de woorden aan elkaar plakken ("2026Estrategias").
   const areasHtml = expertise
     .map(
       (item, i) =>
@@ -458,7 +463,7 @@ function buildPage(lang) {
       const tr = below ? `<p class="book-tr"${lang === 'es' ? ' lang="es"' : ''}>${esc(below)}</p>` : '';
       const sum = b.summary && L(b.summary) ? `<p class="book-summary">${esc(L(b.summary))}</p>` : '';
       const kicker = `${t('pubs.kicker')}${b.year ? ` · ${b.year}` : ''}`;
-      const cover = `<span class="book-cover" style="--cover:${COVERS[i % COVERS.length]}"><span class="book-kicker">${esc(kicker)}</span><span class="book-title" lang="es">${esc(b.title)}</span><span class="book-pub">${esc(b.publisher)}</span></span>`;
+      const cover = `<span class="book-cover" style="--cover:${COVERS[i % COVERS.length]}"><span class="book-kicker">${esc(kicker)}</span> <span class="book-title" lang="es">${esc(b.title)}</span> <span class="book-pub">${esc(b.publisher)}</span></span>`;
       const canPdf = Boolean(SITE.bookDownloads && b.pdf);
       const bookId = b.id || `libro-${i + 1}`;
       const bookHref = canPdf ? a(b.pdf) : `#${bookId}`;
@@ -475,7 +480,7 @@ function buildPage(lang) {
         .filter(Boolean)
         .join(' ');
       const inner = readable
-        ? `<a class="book-open" href="${esc(bookHref)}" ${dataAttrs}>${cover}<span class="book-cta">${esc(t('pubs.read'))}${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7)}</span></a>`
+        ? `<a class="book-open" href="${esc(bookHref)}" ${dataAttrs}>${cover} <span class="book-cta">${esc(t('pubs.read'))}${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7)}</span></a>`
         : `<span class="book-static">${cover}</span>`;
       const displayPages = b.officialPages || b.pages;
       const metaParts = [];
@@ -487,27 +492,27 @@ function buildPage(lang) {
     .join('');
 
   const pubNotesHtml = publicationNotes
-    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${txt(n.title)}</strong><span>${txt(n.meta)}</span></li>`)
+    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${txt(n.title)}</strong> <span>${txt(n.meta)}</span></li>`)
     .join('');
 
   const degreesHtml = education
     .map((d) => {
       const ongoing = d.status === 'ongoing';
-      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span><span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)}${DOT}${esc(L(d.place))}</p></li>`;
+      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span> <span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)}${DOT}${esc(L(d.place))}</p></li>`;
     })
     .join('');
 
   const additionalEduHtml = additionalEducation
     .map(
       (item, i) =>
-        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(item.title)}<span class="course-org">${txt(item.org)}</span></span><span class="course-year">${esc(L(item.years))}</span></li>`
+        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(item.title)} <span class="course-org">${txt(item.org)}</span></span> <span class="course-year">${esc(L(item.years))}</span></li>`
     )
     .join('');
 
   const coursesHtml = courses
     .map(
       (c, i) =>
-        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(c.name)}<span class="course-org">${txt(c.org)}</span></span><span class="course-year">${esc(c.year)}</span></li>`
+        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(c.name)} <span class="course-org">${txt(c.org)}</span></span> <span class="course-year">${esc(c.year)}</span></li>`
     )
     .join('');
 
@@ -536,6 +541,7 @@ function buildPage(lang) {
 <title>${esc(t('meta.title'))}</title>
 <meta name="description" content="${esc(t('meta.desc'))}">
 <meta name="author" content="${esc(SITE.authorName)}">
+<meta name="robots" content="max-image-preview:large">
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <script>${HEAD_INIT_SCRIPT}</script>
@@ -591,7 +597,7 @@ ${buildJsonLd(lang, t)}
   <div class="header-inner wrap">
     <a href="#inicio" class="brand">
       <span class="brand-mark" aria-hidden="true">AR</span>
-      <span class="brand-name">Angie Ruiz Tapias</span>
+      <span class="brand-name">${esc(SITE.shortName)}</span>
     </a>
     <nav class="nav" aria-label="${esc(t('nav.main'))}">
       <a href="#perfil">${esc(t('nav.profile'))}</a>
@@ -665,17 +671,14 @@ ${buildJsonLd(lang, t)}
         </div>
       </div>
       <span class="arch-outline" aria-hidden="true"></span>
-      <figcaption class="hero-badge"><strong>${bookCount}</strong><span>${esc(t('hero.badge'))}</span></figcaption>
+      <figcaption class="hero-badge"><strong>${bookCount}</strong> <span>${say('hero.badge')}</span></figcaption>
     </figure>
   </section>
 
   <!-- ══════════ STATEMENT ══════════ -->
   <section class="statement wrap" aria-labelledby="statementLabel">
     <p class="label reveal" id="statementLabel">${esc(t('statement.label'))}</p>
-    <p class="statement-text" id="statementBox">
-      <span class="sr-only">${esc(t('statement.text'))}</span>
-      <span id="statementWords" aria-hidden="true">${statementWordsHtml}</span>
-    </p>
+    <p class="statement-text" id="statementBox">${esc(t('statement.text'))}</p>
   </section>
 
   <!-- ══════════ PERFIL ══════════ -->
@@ -703,9 +706,9 @@ ${buildJsonLd(lang, t)}
         <span>${say('profile.langs')}</span>
       </p>
       <div class="stats reveal">
-        <div><p class="stat-num"><span data-count="7" aria-hidden="true">7</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">7+</span></p><p class="stat-label">${esc(t('stats.years'))}</p></div>
-        <div><p class="stat-num"><span data-count="${bookCount}" aria-hidden="true">${bookCount}</span><span class="sr-only">${bookCount}</span></p><p class="stat-label">${esc(t('stats.books'))}</p></div>
-        <div><p class="stat-num"><span data-count="10" aria-hidden="true">10</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">10+</span></p><p class="stat-label">${esc(t('stats.orgs'))}</p></div>
+        <div><p class="stat-num"><span data-count>7</span><span class="plus">+</span></p><p class="stat-label">${esc(t('stats.years'))}</p></div>
+        <div><p class="stat-num"><span data-count>${bookCount}</span></p><p class="stat-label">${esc(t('stats.books'))}</p></div>
+        <div><p class="stat-num"><span data-count>10</span><span class="plus">+</span></p><p class="stat-label">${esc(t('stats.orgs'))}</p></div>
       </div>
     </div>
   </section>
@@ -834,7 +837,7 @@ ${buildJsonLd(lang, t)}
           <a class="c-value" id="cPhone" href="tel:${esc(SITE.phone)}">${phoneDisplayNbsp}</a>
           <span class="c-actions">
             <button type="button" class="pill" data-copy="${esc(SITE.phoneDisplay)}" data-target="cPhone" aria-label="${esc(t('contact.copyPhone'))}"><span>${esc(t('contact.copy'))}</span></button>
-            <a class="pill" href="${esc(waHref)}" target="_blank" rel="noopener"><span class="sr-only">${esc(t('contact.openWhatsapp'))}</span><span aria-hidden="true">${esc(t('contact.whatsapp'))}</span>
+            <a class="pill" href="${esc(waHref)}" target="_blank" rel="noopener"><span class="sr-only">${esc(t('contact.openWhatsapp'))}</span> <span aria-hidden="true">${esc(t('contact.whatsapp'))}</span>
               ${extArrow(1.8)}${newTabSr}</a>
           </span>
         </li>
@@ -959,8 +962,8 @@ function build404() {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda.woff2) format('woff2')}
-@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda-italic.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 500;font-display:swap;src:url(/fonts/bodoni-moda.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/bodoni-moda-italic.woff2) format('woff2')}
 @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/instrument-sans.woff2) format('woff2')}
 :root{--paper:#F3F2EC;--ink:#1D2520;--muted:#58615A;--sage:#5E7251;--brass:#9C7B4E}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}}
@@ -1036,6 +1039,11 @@ function buildHeaders() {
     "object-src 'self'",
   ].join('; ');
 
+  // Beide cv's verwijzen naar elkaar, zodat Google de versie in de taal van de zoeker toont
+  const cvs = [['es', SITE.cvUrl], ['en', SITE.cvEnUrl]].filter(([, file]) => file);
+  const cvLink = cvs.map(([l, file]) => `<${SITE_URL}/${file}>; rel="alternate"; hreflang="${l}"`).join(', ');
+  const cvRules = cvs.length > 1 ? cvs.map(([, file]) => `/${file}\n  Link: ${cvLink}\n`).join('') : '';
+
   return `# Instellingen voor Cloudflare (Workers Static Assets): beveiliging en hoe lang browsers bestanden bewaren.
 # Dit bestand wordt automatisch bijgewerkt door build.mjs (incl. CSP-hashes).
 
@@ -1047,26 +1055,15 @@ function buildHeaders() {
   Content-Security-Policy: ${csp}
 
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
-/
-  Cache-Control: public, max-age=0, must-revalidate
-/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-/en/
-  Cache-Control: public, max-age=0, must-revalidate
-/en/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-/nl/
-  Cache-Control: public, max-age=0, must-revalidate
-/nl/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-
+# Content-Language is voor Bing (en DuckDuckGo) het belangrijkste taalsignaal; Google gebruikt hreflang.
+${LANGS.map((l) => `/${l === 'es' ? '' : `${l}/`}\n  Cache-Control: public, max-age=0, must-revalidate\n  Content-Language: ${l}\n`).join('')}
 # CSS en JS worden geladen met ?v=<hash> via build.mjs: 30 dagen veilig te bewaren.
 /styles.css
   Cache-Control: public, max-age=2592000
 /app.js
   Cache-Control: public, max-age=2592000
 
-# Lettertypen veranderen nooit: een jaar bewaren.
+# Lettertypen: een jaar bewaren. Een ander uiterlijk = een nieuwe bestandsnaam.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -1081,13 +1078,26 @@ function buildHeaders() {
 # Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
 /docs/*
   Cache-Control: public, max-age=86400
-
+${cvRules}
 /favicon.ico
   Cache-Control: public, max-age=604800
 /favicon.svg
   Cache-Control: public, max-age=604800
 /apple-touch-icon.png
   Cache-Control: public, max-age=604800
+`;
+}
+
+function buildRedirects() {
+  return `# Doorverwijzingen voor Cloudflare (Workers Static Assets).
+# Dit bestand wordt automatisch bijgewerkt door build.mjs.
+
+# Zelfde pagina, ander adres: blijvend (301), zodat zoekmachines per taal één adres bewaren.
+/index.html / 301
+${LANGS.filter((l) => l !== 'es').map((l) => `/${l} /${l}/ 301\n/${l}/index.html /${l}/ 301\n`).join('')}
+# Spaans staat op de hoofdpagina, maar /es ligt voor de hand naast /en/ en /nl/.
+/es /?lang=es 302
+/es/ /?lang=es 302
 `;
 }
 
@@ -1098,6 +1108,7 @@ const generated = {
   '404.html': build404(),
   'sitemap.xml': buildSitemap(),
   _headers: buildHeaders(),
+  _redirects: buildRedirects(),
 };
 
 // Elke interne verwijzing in de gemaakte pagina's moet kloppen: bestand aanwezig, #anker aanwezig, id uniek.

@@ -6,21 +6,19 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-6LxAo3pOFEk9Vog23HMH80OthjDFYcWR7KxLKLzp7JA=' 'sha256-JWZpNmR4WFyUCKvJPxE76iWiQ1T3B34b2oTJ3TCBUoA='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-v2NQhVDPyXnUEoj54aRJol7w+kbdsNq0vB54D7EIZfw=' 'sha256-JWZpNmR4WFyUCKvJPxE76iWiQ1T3B34b2oTJ3TCBUoA='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
 
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
+# Content-Language is voor Bing (en DuckDuckGo) het belangrijkste taalsignaal; Google gebruikt hreflang.
 /
   Cache-Control: public, max-age=0, must-revalidate
-/index.html
-  Cache-Control: public, max-age=0, must-revalidate
+  Content-Language: es
 /en/
   Cache-Control: public, max-age=0, must-revalidate
-/en/index.html
-  Cache-Control: public, max-age=0, must-revalidate
+  Content-Language: en
 /nl/
   Cache-Control: public, max-age=0, must-revalidate
-/nl/index.html
-  Cache-Control: public, max-age=0, must-revalidate
+  Content-Language: nl
 
 # CSS en JS worden geladen met ?v=<hash> via build.mjs: 30 dagen veilig te bewaren.
 /styles.css
@@ -28,7 +26,7 @@
 /app.js
   Cache-Control: public, max-age=2592000
 
-# Lettertypen veranderen nooit: een jaar bewaren.
+# Lettertypen: een jaar bewaren. Een ander uiterlijk = een nieuwe bestandsnaam.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -43,6 +41,10 @@
 # Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
 /docs/*
   Cache-Control: public, max-age=86400
+/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf
+  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
+/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf
+  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
 
 /favicon.ico
   Cache-Control: public, max-age=604800
