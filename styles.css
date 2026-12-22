@@ -85,7 +85,7 @@ body{
   margin:0;background:var(--paper);color:var(--ink);
   font-family:var(--font-body);font-size:var(--step-0);line-height:1.65;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
-  overflow-x:clip;
+  overflow-x:clip;overflow-wrap:break-word;
 }
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:80;background:var(--paper)}
 img{display:block;max-width:100%;height:auto}
@@ -113,7 +113,6 @@ p{margin:0}
 .section-title{
   font-family:var(--font-display);font-weight:400;font-size:var(--step-3);
   line-height:1.06;letter-spacing:-.018em;margin:0 0 22px;text-wrap:balance;
-  overflow-wrap:break-word;
 }
 .section-title em{font-style:italic;color:var(--sage)}
 /* Grote Bodoni-koppen: iets lagere optische maat houdt de haarlijnen leesbaar */
@@ -152,7 +151,7 @@ p{margin:0}
 .brand{display:flex;align-items:center;gap:12px;margin-right:auto;text-decoration:none;color:var(--ink);min-width:0}
 .brand-mark{
   display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;
-  border:1px solid var(--brass);font-family:var(--font-display);font-style:italic;font-size:.98rem;
+  border:1px solid var(--brass);font-family:var(--font-display);font-style:italic;font-size:min(.98rem,20px);
 }
 .brand-name{font-size:.78rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
 .nav{display:flex;gap:clamp(18px,2.2vw,30px)}
@@ -186,11 +185,12 @@ p{margin:0}
   display:none;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;
   background:var(--surface);color:var(--ink);cursor:pointer;place-items:center;
 }
-.menu-btn .bars{display:block;width:18px}
-.menu-btn .bars span{display:block;height:1.5px;background:currentColor;transition:transform .4s var(--ease-out)}
-.menu-btn .bars span+span{margin-top:5px}
-.menu-btn[aria-expanded="true"] .bars span:first-child{transform:translateY(3.25px) rotate(45deg)}
-.menu-btn[aria-expanded="true"] .bars span:last-child{transform:translateY(-3.25px) rotate(-45deg)}
+/* Streepjes precies 8px uit elkaar: zo vallen ze bij elke pixeldichtheid gelijk op het raster en zijn ze even dik */
+.menu-btn .bars{position:relative;width:18px;height:10px}
+.menu-btn .bars span{position:absolute;left:0;right:0;top:0;height:1.5px;background:currentColor;transition:transform .4s var(--ease-out)}
+.menu-btn .bars span+span{top:8px}
+.menu-btn[aria-expanded="true"] .bars span:first-child{transform:translateY(4px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] .bars span:last-child{transform:translateY(-4px) rotate(-45deg)}
 
 /* Licht/donker-knop: toont de maan in licht, de zon in donker */
 .theme-btn{
@@ -254,13 +254,14 @@ p{margin:0}
 .eyebrow{
   margin:0 0 28px;font-size:var(--step--1);font-weight:600;letter-spacing:.16em;
   text-transform:uppercase;color:var(--sage);text-wrap:balance;
-  overflow-wrap:break-word;
 }
 .hero-name{
   margin:0 0 30px;font-family:var(--font-display);font-weight:400;font-size:var(--step-4);
   line-height:.98;letter-spacing:-.028em;color:var(--ink);
 }
-.hero-name .line{display:block;overflow:hidden;padding:0 .12em .08em 0;margin-bottom:-.06em}
+/* Het kader dat de naam onthult, houdt onderaan ruimte voor de staarten van g en p;
+   de even grote negatieve marge laat de regelafstand gelijk. */
+.hero-name .line{display:block;overflow:hidden;padding:0 .12em .2em 0;margin-bottom:-.18em}
 .hero-name .line + .line{padding-left:.85em}
 .hero-name em{font-style:italic;color:var(--sage)}
 .line-inner{display:inline-block;max-width:100%}
@@ -322,7 +323,7 @@ p{margin:0}
 .motion .arch-outline{animation:fadeIn 1.2s ease .95s both}
 .motion .hero-badge{animation:rise 1s var(--ease-out) 1.05s both}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes lineUp{from{transform:translateY(108%)}to{transform:none}}
+@keyframes lineUp{from{transform:translateY(122%)}to{transform:none}}
 @keyframes unveil{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes settle{from{transform:scale(1.14)}to{transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -332,7 +333,6 @@ p{margin:0}
 .statement-text{
   max-width:56rem;margin:0;font-family:var(--font-display);font-weight:400;
   font-size:clamp(1.6rem,1.05rem + 2.5vw,3.15rem);line-height:1.24;letter-spacing:-.012em;text-wrap:pretty;
-  overflow-wrap:break-word;
 }
 .statement-text .w{transition:color .4s ease}
 .fx .statement-text .w:not(.on){color:var(--stmt-dim)}
@@ -347,7 +347,7 @@ p{margin:0}
 .frame-media{top:-8%;bottom:-8%}
 .frame-media img{object-position:50% 34%}
 .profile-copy{min-width:0}
-.profile-copy > p:not(.label):not(.profile-langs){color:var(--muted);max-width:37rem;text-wrap:pretty;overflow-wrap:break-word}
+.profile-copy > p:not(.label):not(.profile-langs){color:var(--muted);max-width:37rem;text-wrap:pretty}
 .profile-copy > p + p{margin-top:18px}
 .profile-langs{
   display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;
@@ -370,7 +370,12 @@ p{margin:0}
 
 /* ── Áreas ─────────────────────────────────────────────── */
 .areas{background:var(--surface);padding-block:clamp(88px,12vw,160px)}
-.areas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:clamp(40px,5vw,64px) clamp(24px,3.5vw,52px)}
+/* Hoogstens drie kolommen, zodat de zes vakken altijd volle rijen vormen (3+3, 2+2+2 of onder elkaar) */
+.areas-grid{
+  --col-gap:clamp(24px,3.5vw,52px);
+  display:grid;gap:clamp(40px,5vw,64px) var(--col-gap);
+  grid-template-columns:repeat(auto-fit,minmax(max(min(100%,17rem),(100% - 2*var(--col-gap))/3 - 1px),1fr));
+}
 .area{position:relative;padding-top:30px;border-top:1px solid var(--line);min-width:0}
 .area::before{
   content:"";position:absolute;top:-1px;left:0;width:100%;height:1px;background:var(--sage);
@@ -385,9 +390,9 @@ p{margin:0}
 .area-icon svg{width:22px;height:22px}
 .area h3{
   margin:0 0 10px;font-family:var(--font-display);font-weight:500;font-size:var(--step-2);line-height:1.18;
-  text-wrap:balance;overflow-wrap:break-word;
+  text-wrap:balance;
 }
-.area p{color:var(--muted);font-size:.98rem;overflow-wrap:break-word}
+.area p{color:var(--muted);font-size:.98rem}
 .area .area-tags{margin-top:16px;font-size:.78rem;font-weight:600;letter-spacing:.06em;color:var(--sage)}
 
 /* ── Trayectoria (tijdlijn) ────────────────────────────── */
@@ -415,11 +420,11 @@ p{margin:0}
 .t-body{min-width:0}
 .t-role{
   margin:0 0 6px;font-family:var(--font-display);font-weight:500;font-size:var(--step-2);line-height:1.2;
-  text-wrap:balance;overflow-wrap:break-word;
+  text-wrap:balance;
 }
-.t-org{margin-bottom:10px;font-size:.92rem;font-weight:600;color:var(--sage);overflow-wrap:break-word}
-.t-org span{font-weight:400;color:var(--muted)}
-.t-text{max-width:44rem;font-size:.98rem;color:var(--muted);text-wrap:pretty;overflow-wrap:break-word}
+.t-org{margin-bottom:10px;font-size:.92rem;font-weight:600;color:var(--sage)}
+.t-org > span{font-weight:400;color:var(--muted)}
+.t-text{max-width:44rem;font-size:.98rem;color:var(--muted);text-wrap:pretty}
 
 /* ── Publicaciones ─────────────────────────────────────── */
 .pubs{padding-block:0 clamp(88px,12vw,160px)}
@@ -427,9 +432,11 @@ p{margin:0}
    kaarten tijdig terug naar 2 of 1 kolom zonder tekst af te knippen. */
 .books{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16.25rem),1fr));gap:clamp(24px,3vw,44px)}
 .book{margin:0;min-width:0;scroll-margin-top:calc(var(--header-h) + 24px)}
-.book-open,.book-static{perspective:1400px}
+/* De kop staat om de link heen: zo springt een schermlezer van boek naar boek en blijft elk boek één link */
+.book-head{margin:0;font:inherit}
+.book-open,.book-static{display:block;perspective:1400px}
 .book-open{
-  display:block;width:100%;margin:0;padding:0;border:0;background:none;color:inherit;
+  width:100%;margin:0;padding:0;border:0;background:none;color:inherit;
   font:inherit;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .book-open:focus-visible{outline:none}
@@ -444,14 +451,16 @@ p{margin:0}
 .book-cta svg{width:15px;height:15px;flex:none;transition:transform .45s var(--ease-out)}
 .book-open:hover .book-cta svg,.book-open:focus-visible .book-cta svg{transform:translateX(4px)}
 .book-summary{margin-top:8px;font-size:.88rem;line-height:1.5;color:var(--muted);text-wrap:pretty}
-.book-isbn{margin-top:8px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.book-isbn{margin-top:8px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+/* Tussenruimte hier en niet links van het label: springt het label naar een nieuwe regel, dan lijnt het links uit */
+.book-isbn > span:first-child{margin-right:6px}
 .book-lang-tag{
-  display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;
+  display:inline-block;padding:1px 8px;border-radius:999px;
   border:1px solid var(--line);background:var(--surface);
   font-size:.72rem;font-weight:600;letter-spacing:.04em;color:var(--ink);vertical-align:1px;
 }
 .book-cover{
-  position:relative;display:flex;flex-direction:column;min-height:18rem;aspect-ratio:3/4;height:auto;max-width:420px;overflow:hidden;
+  position:relative;display:flex;flex-direction:column;min-height:18rem;aspect-ratio:3/4;height:auto;max-width:26.25rem;overflow:hidden;
   padding:clamp(20px,2.2vw,32px) clamp(20px,2.2vw,30px) clamp(20px,2.2vw,30px) clamp(30px,3vw,44px);
   border-radius:4px 14px 14px 4px;background:var(--cover);color:var(--cover-ink);box-shadow:var(--shadow);
   transform-origin:0 50%;transition:transform .8s var(--ease-out);
@@ -467,12 +476,11 @@ p{margin:0}
 .book-kicker{display:block;position:relative;font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;opacity:.94}
 .book-title{
   display:block;position:relative;margin:auto 0 0;padding-top:18px;font-family:var(--font-display);font-weight:500;
-  font-size:clamp(1.2rem,.95rem + .85vw,1.65rem);line-height:1.18;text-wrap:balance;
-  overflow-wrap:break-word;
+  font-size:clamp(1.2rem,.95rem + .85vw,1.65rem);line-height:1.3;text-wrap:balance;
 }
 .book-pub{
   display:block;position:relative;margin-top:18px;padding-top:14px;font-size:.76rem;letter-spacing:.06em;opacity:.96;
-  border-top:1px solid color-mix(in srgb,var(--cover-ink) 28%,transparent);overflow-wrap:break-word;
+  border-top:1px solid color-mix(in srgb,var(--cover-ink) 28%,transparent);
 }
 .book-tr{margin-top:12px;font-size:.92rem;font-style:italic;color:var(--ink)}
 
@@ -480,7 +488,7 @@ p{margin:0}
 .reader{
   position:fixed;inset:0;z-index:120;display:grid;
   grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
-  background:var(--reader-bg);color:var(--reader-ink);
+  background:var(--reader-bg);color:var(--reader-ink);color-scheme:dark; /* altijd donker: ook schuifbalk en scrollbalken */
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;
 }
@@ -564,8 +572,12 @@ p{margin:0}
   .reader-stage{padding:4px max(12px,env(safe-area-inset-right,0px)) 4px max(12px,env(safe-area-inset-left,0px))}
   .reader-side{display:none}
   .reader-bottom .r-btn{display:grid}
-  .reader-count{min-width:0}
-  .r-pill .r-pill-verb{display:none}
+  /* Schuifbalk over de volle breedte met de teller eronder: anders blijft er te weinig over om te bladeren */
+  .reader-bottom{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  .reader-bottom .r-btn{grid-row:1/3}
+  .reader-range{grid-area:1/2;width:100%;min-height:30px}
+  .reader-count{grid-area:2/2;min-width:0;text-align:center}
+  .reader-isbn,.r-pill .r-pill-verb{display:none}
   .r-pill{padding:0 11px;gap:5px;font-size:.7rem}
   /* Boektitel mag op smalle schermen over twee regels lopen in plaats van na één woord af te kappen */
   .reader-title{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:1rem}
@@ -576,7 +588,7 @@ p{margin:0}
 }
 .pub-notes li{padding-top:20px;border-top:1px solid var(--line);min-width:0}
 .pub-notes strong{display:block;font-weight:500;font-size:1rem;line-height:1.5}
-.pub-notes span{display:block;margin-top:6px;font-size:.85rem;color:var(--muted)}
+.pub-notes li > span{display:block;margin-top:6px;font-size:.85rem;color:var(--muted)}
 .blog-hint{margin-top:clamp(40px,5vw,64px)}
 .blog-link{
   display:inline-flex;align-items:center;gap:14px;padding-block:8px;text-decoration:none;
@@ -596,7 +608,7 @@ p{margin:0}
   list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:1px;background:var(--band-line);border:1px solid var(--band-line);border-radius:18px;overflow:hidden;
 }
-.degree{display:flex;flex-direction:column;gap:12px;min-width:0;padding:clamp(26px,3vw,42px);background:var(--band);transition:background-color .5s ease}
+.degree{container-type:inline-size;display:flex;flex-direction:column;gap:12px;min-width:0;padding:clamp(26px,3vw,42px);background:var(--band);transition:background-color .5s ease}
 .degree:hover{background:color-mix(in srgb,var(--band) 93%,var(--band-ink))}
 .degree-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
 .degree-years{font-family:var(--font-display);font-size:clamp(1.5rem,1.15rem + 1.3vw,2.2rem);line-height:1;color:var(--band-accent);font-variant-numeric:lining-nums}
@@ -605,9 +617,19 @@ p{margin:0}
   font-size:.7rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--band-muted);
 }
 .chip.ongoing{border-color:var(--band-accent);color:var(--band-accent)}
+/* Smalle kaart: iets compacter, zodat jaartal en label in elke taal naast elkaar passen.
+   Nog smaller: in elke kaart onder elkaar, dus nooit door elkaar. */
+@container (max-width:21.25rem){
+  .degree-years{font-size:1.5rem}
+  .degree-top{column-gap:10px}
+  .chip{letter-spacing:.08em}
+}
+@container (max-width:18.2rem){
+  .degree-top{flex-direction:column;align-items:flex-start}
+}
 .degree-title{
   margin:8px 0 0;font-family:var(--font-display);font-weight:500;font-size:var(--step-2);line-height:1.22;
-  text-wrap:balance;overflow-wrap:break-word;
+  text-wrap:balance;
 }
 .degree-school{font-size:.95rem;color:var(--band-muted)}
 .edu-extra{margin-top:clamp(32px,4.5vw,48px)}
@@ -615,7 +637,7 @@ p{margin:0}
 .edu-more{margin-top:clamp(44px,6vw,72px)}
 .courses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(24px,4vw,56px)}
 .courses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:16px 0;border-bottom:1px solid var(--band-line)}
-.course-name{font-size:.97rem;line-height:1.5;overflow-wrap:break-word}
+.course-name{font-size:.97rem;line-height:1.5}
 .course-org{display:block;margin-top:4px;font-size:.84rem;color:var(--band-muted)}
 .course-year{font-size:.86rem;font-weight:600;color:var(--band-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
 
@@ -692,10 +714,15 @@ a.c-value:hover{color:var(--sage)}
   .pill{min-height:44px}
   .lang a{min-height:40px}
 }
-@container (max-width:575px){
+/* Grenzen in rem: met een grotere letter in de browser komt er vanzelf een kolom minder. */
+@container (max-width:35.9rem){
   .c-item{grid-template-columns:8.5rem minmax(0,1fr)}
   .c-actions{grid-column:2}
   #cPhone{white-space:nowrap}
+}
+@container (max-width:21rem){
+  .c-item{grid-template-columns:minmax(0,1fr)}
+  .c-actions{grid-column:auto}
 }
 
 .site-footer{border-top:1px solid var(--line);background:var(--surface)}
@@ -704,7 +731,7 @@ a.c-value:hover{color:var(--sage)}
   padding-block:clamp(36px,5vw,56px) 28px;
 }
 .footer-brand{display:flex;align-items:center;gap:16px;min-width:0;text-decoration:none;color:var(--ink)}
-.footer-brand .brand-mark{width:46px;height:46px;font-size:1.15rem}
+.footer-brand .brand-mark{width:46px;height:46px;font-size:min(1.15rem,24px)}
 .footer-name{display:block;font-family:var(--font-display);font-size:var(--step-2);line-height:1.15}
 .footer-role{display:block;margin-top:4px;font-size:.84rem;color:var(--muted);text-wrap:balance}
 .footer-links{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0;padding:0;list-style:none}
@@ -753,6 +780,19 @@ a.c-value:hover{color:var(--sage)}
     -webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4;
   }
 }
+/* Zeer grote letters op een smal scherm (200% tekst op een telefoon): ook de overige tekst mag afbreken
+   en de boektitel in de lezer krijgt een eigen regel boven de knoppen. */
+@media (max-width:17em){
+  .hero-lede,.section-intro,.label,.t-org,.t-text,.course-name,.edu-extra h3,.edu-more h3{
+    -webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4;
+  }
+  .label::before{display:none}
+  .reader-top{flex-wrap:wrap;justify-content:flex-end}
+  .reader-meta{flex:1 0 100%}
+}
+@media (max-width:11em){
+  .r-pill-size{display:none}
+}
 @media (max-width:980px){
   .hero{grid-template-columns:minmax(0,1fr);gap:36px}
   .hero-figure{order:-1;justify-self:start;width:min(58vw,360px)}
@@ -763,12 +803,19 @@ a.c-value:hover{color:var(--sage)}
   .contact-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:760px){
-  .book-cover{aspect-ratio:auto;min-height:15rem;max-width:420px}
+  .book-cover{aspect-ratio:auto;min-height:15rem;max-width:26.25rem}
   .pub-notes,.courses,.degrees{grid-template-columns:minmax(0,1fr)}
   .timeline-wrap{--date-w:0px;--rail-x:6px}
   .t-item{grid-template-columns:minmax(0,1fr);padding-left:32px}
   .t-date{text-align:left;margin-bottom:8px;padding-top:0}
   .t-dot{top:3px}
+}
+/* Tablets en telefoons in liggende stand: iets smallere boeken, zodat er drie naast elkaar passen in plaats
+   van twee plus een leeg vak. Ook hier in rem, zodat grote letters weer op minder kolommen uitkomen. */
+@media (min-width:46em) and (max-width:58.1em){
+  .books{grid-template-columns:repeat(auto-fit,minmax(min(100%,12.7rem),1fr))}
+  .book-cover{aspect-ratio:3/4;min-height:17rem;max-width:min(100%,26.25rem)}
+  .book-title{font-size:clamp(1.05rem,2.3vw,1.3rem)}
 }
 @media (max-width:600px){
   :root{--header-h:60px}
@@ -810,6 +857,16 @@ a.c-value:hover{color:var(--sage)}
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
 }
 
+/* ── Contrastmodus (Windows) ───────────────────────────────
+   Achtergrondkleuren vervallen daar. Wat alleen uit een achtergrond bestaat (menustreepjes,
+   gekozen taal en cv-versie, actieve sectie) krijgt daarom zelf een systeemkleur. */
+@media (forced-colors:active){
+  .menu-btn .bars span{forced-color-adjust:none;background:ButtonText}
+  .nav a::after,.label::before,.blog-link::before,.timeline-rail{forced-color-adjust:none;background:CanvasText}
+  .lang a[aria-current],.cv-switch a[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  .hero-badge,.book-cover,.cv-tag{border:1px solid}
+}
+
 /* ── Afdrukken / opslaan als PDF ───────────────────────── */
 @media print{
   :root:not([data-print]),:root[data-theme]{
@@ -817,8 +874,9 @@ a.c-value:hover{color:var(--sage)}
     --band:#fff;--band-ink:#111;--band-muted:#444;--band-line:#cfcfcf;--band-accent:#3E5233;--shadow:none;color-scheme:light;
   }
   @page{margin:12mm 13mm}
-  body{font-size:9.2pt;line-height:1.38}
-  body::before,.skip,.progress,.site-header,.mobile-nav,.hero-actions,.c-actions,.contact-actions,.arch-outline,footer a,.footer-links,.reader,.book-cta,.blog-hint,.cv{display:none!important}
+  html{font-size:9.6pt} /* alle maten zijn in rem: zo krijgen alinea's, lijsten en koppen op papier dezelfde schaal */
+  body{font-size:1rem;line-height:1.38}
+  body::before,.skip,.progress,.site-header,.mobile-nav,.hero-actions,.c-actions,.contact-actions,.arch-outline,.site-footer,.reader,.book-cta,.blog-hint,.cv{display:none!important}
   .reveal,.reveal-clip,.frame,.load-in,.line-inner,.arch,.hero-badge,.statement-text .w,.t-dot{opacity:1!important;transform:none!important;clip-path:none!important;animation:none!important;color:inherit!important}
   .arch-media,.frame-media{top:0!important;bottom:0!important;transform:none!important}
   .arch-media img,.frame-media img{transform:none!important;animation:none!important}
@@ -835,6 +893,7 @@ a.c-value:hover{color:var(--sage)}
   .profile{grid-template-columns:1fr}
   .section-head{margin-bottom:9pt;gap:6pt;break-inside:avoid;break-after:avoid}
   .label{margin-bottom:6pt;break-after:avoid}
+  .label::before{display:none}
   .areas-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10pt}
   .area{padding-top:8pt}
   .area-icon{display:none}
@@ -847,9 +906,6 @@ a.c-value:hover{color:var(--sage)}
   .contact-grid{grid-template-columns:minmax(0,1fr);gap:10pt}
   .contact-title{font-size:22pt}
   .c-item{padding:6pt 0}
-  .site-footer{border-top:1px solid var(--line);background:none;break-inside:avoid}
-  .footer-inner{padding-block:8pt 0;gap:0}
-  .footer-base{padding-top:0;border-top:0}
   .contact-grid,.contact{break-inside:avoid}
   .t-item,.degree,.book,.area,.c-item,.courses li,.pub-notes li,.stats,.profile-langs{break-inside:avoid}
   .section-title,h2,h3{break-after:avoid}

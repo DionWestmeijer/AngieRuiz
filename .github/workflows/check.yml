@@ -1,6 +1,6 @@
-# Controleert bij elke push en pull request of alle media aanwezig zijn, de gegenereerde
-# bestanden actueel zijn en de publicatiebuild slaagt. Er wordt hier niets gepubliceerd:
-# de site staat alleen op Cloudflare (zie README).
+# Controleert bij elke push en pull request of media, teksten en links kloppen, de
+# gegenereerde bestanden actueel zijn en de publicatiebuild slaagt. Er wordt hier niets
+# gepubliceerd: de site staat alleen op Cloudflare (zie README).
 name: Check build
 
 on:
@@ -17,14 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "22"
-      - name: Validate media, sequences and generated files
+          node-version: "26"
+      - name: Validate media, texts, links and generated files
         run: node build.mjs --check
       - name: Build publish directory (same as for Cloudflare)
-        run: node build.mjs --out=dist --base=/
+        run: node build.mjs --out=dist

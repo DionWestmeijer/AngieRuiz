@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-base="/">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,8 @@
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <title>Página no encontrada · Angie Paola Ruiz Tapias</title>
-<script>(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\.github\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\//,'');var l=sl;if(/^en(\/|$)/.test(rel))l='en';else if(/^nl(\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink'),T={en:['Page not found','This page <em>does not exist</em>','The link may have changed, or the address may contain a typo.','Back to home'],nl:['Pagina niet gevonden','Deze pagina <em>bestaat niet</em>','Mogelijk is de link gewijzigd of bevat het adres een typefout.','Naar de startpagina']}[l];if(a)a.href=base+(T?l+'/':'');if(!T)return;document.title=T[0]+' · Angie Paola Ruiz Tapias';if(h)h.innerHTML=T[1];[].forEach.call(document.querySelectorAll('p[data-l]'),function(p){if(p.getAttribute('data-l')==='es'){p.lang=l;p.textContent=T[2];}else{p.hidden=true;}});if(a)a.textContent=T[3];});})();</script>
+<script>(function(){var r=document.documentElement,m=/^\/(en|nl)(\/|$)/.exec(location.pathname),t,l;try{t=localStorage.getItem('ar-portfolio-theme');l=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(m)l=m[1];if(l!=='en'&&l!=='nl')return;r.lang=l;var T={"en":["Page not found","This page <em>does not exist</em>","The link may have changed, or the address may contain a typo.","Back to home"],"nl":["Pagina niet gevonden","Deze pagina <em>bestaat niet</em>","Mogelijk is de link gewijzigd of bevat het adres een typefout.","Naar de startpagina"]}[l];addEventListener('DOMContentLoaded',function(){var home=document.getElementById('homeLink');document.title=T[0]+' · Angie Paola Ruiz Tapias';document.querySelector('h1').innerHTML=T[1];[].forEach.call(document.querySelectorAll('p[lang]'),function(p){if(p.lang==='es'){p.lang=l;p.textContent=T[2];}else p.hidden=true;});home.textContent=T[3];home.href='/'+l+'/';});})();</script>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
@@ -18,17 +19,18 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}}
 :root[data-theme="dark"]{--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:32px;background:var(--paper);color:var(--ink);
   font-family:'Instrument Sans','Helvetica Neue',Arial,sans-serif;font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased}
 main{max-width:34rem}
 .mark{display:grid;place-items:center;width:46px;height:46px;margin-bottom:36px;border-radius:50%;border:1px solid var(--brass);
-  font-family:'Bodoni Moda',Georgia,serif;font-style:italic;font-size:1.15rem}
-h1{margin:0 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-size:clamp(2.2rem,1.4rem + 4vw,3.6rem);line-height:1.06;letter-spacing:-.018em;font-variation-settings:"opsz" 30}
+  font-family:'Bodoni Moda',Georgia,serif;font-style:italic;font-size:min(1.15rem,24px)}
+h1{margin:0 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-size:clamp(2.2rem,1.4rem + 4vw,3.6rem);line-height:1.06;letter-spacing:-.018em;font-variation-settings:"opsz" 30;text-wrap:balance}
 @media (max-resolution:1.99dppx),(-webkit-max-device-pixel-ratio:1.99){h1,.mark{font-variation-settings:"opsz" 12}}
 h1 em{color:var(--sage)}
-p{margin:0;color:var(--muted)}
+p{margin:0;color:var(--muted);text-wrap:pretty}
 p.alt{margin-top:8px;font-size:.92rem}
-a{display:inline-flex;align-items:center;min-height:50px;margin-top:34px;padding:0 26px;border-radius:999px;background:var(--ink);color:var(--paper);
+a{display:inline-flex;align-items:center;min-height:50px;margin-top:34px;padding:0 26px;border:1px solid transparent;border-radius:999px;background:var(--ink);color:var(--paper);
   text-decoration:none;font-size:.78rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;transition:background-color .3s ease}
 a:hover{background:var(--sage)}
 a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
@@ -38,9 +40,9 @@ a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 <main>
   <span class="mark" aria-hidden="true">AR</span>
   <h1>Esta página <em>no existe</em></h1>
-  <p lang="es" data-l="es">Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
-  <p class="alt" lang="en" data-l="en">This page does not exist. The link may have changed.</p>
-  <p class="alt" lang="nl" data-l="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd.</p>
+  <p lang="es">Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
+  <p class="alt" lang="en">This page does not exist. The link may have changed, or the address may contain a typo.</p>
+  <p class="alt" lang="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd of bevat het adres een typefout.</p>
   <a href="/" id="homeLink">Ir al inicio</a>
 </main>
 </body>

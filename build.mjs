@@ -7,9 +7,9 @@
  *  Vereist: Node.js 20+
  *
  *  Gebruik:
- *    node build.mjs                           Genereer productiebestanden in de root (/)
- *    node build.mjs --check                   Valideer alle media + controleer of output actueel is
- *    node build.mjs --out=dist --base=/Pad/   Bouw schone publicatiemap (zonder build.mjs/README)
+ *    node build.mjs              Werk de pagina's in de projectmap bij
+ *    node build.mjs --check      Controleer media, teksten en links, en of de pagina's actueel zijn
+ *    node build.mjs --out=dist   Bouw een schone publicatiemap (zonder build.mjs, translations.js en README)
  */
 
 import fs from 'node:fs';
@@ -25,7 +25,6 @@ const LANGS = ['es', 'en', 'nl'];
 const args = process.argv.slice(2);
 const CHECK_ONLY = args.includes('--check');
 const outArg = args.find((a) => a.startsWith('--out='));
-const baseArg = args.find((a) => a.startsWith('--base='));
 const OUT_DIR = outArg ? path.resolve(ROOT, outArg.slice(6)) : ROOT;
 // Veiligheid: --out wordt eerst volledig gewist. Daarom alleen een map binnen het project
 // waarvan de naam met "dist" begint (dist, dist-test, …): nooit de projectmap zelf,
@@ -37,8 +36,6 @@ if (outArg) {
     process.exit(1);
   }
 }
-const RAW_BASE = baseArg ? baseArg.slice(7) : '/';
-const SITE_BASE = '/' + RAW_BASE.replace(/^\/+|\/+$/g, '') + (RAW_BASE.replace(/^\/+|\/+$/g, '') ? '/' : '');
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).isFile();
@@ -76,6 +73,7 @@ function requireFile(rel, ctx) {
 
 for (const f of [
   'favicon.svg',
+  'favicon.ico',
   'apple-touch-icon.png',
   'robots.txt',
   'fonts/bodoni-moda.woff2',
@@ -109,6 +107,23 @@ for (const l of ['en', 'nl']) {
   const extra = keys.filter((k) => !baseKeys.includes(k));
   if (missing.length) validationErrors.push(`Taal ${l} mist sleutels: ${missing.join(', ')}`);
   if (extra.length) validationErrors.push(`Taal ${l} heeft extra sleutels: ${extra.join(', ')}`);
+}
+
+// Controleer dat elke tekst in de lijsten in alle drie de talen is ingevuld
+// (`translated` bestaat alleen in EN en NL: de Spaanse titel staat al op de kaft)
+function checkTexts(value, where) {
+  if (!value || typeof value !== 'object') return;
+  const need = where.endsWith('.translated') ? ['en', 'nl'] : LANGS;
+  if (need.some((l) => l in value)) {
+    for (const l of need) {
+      if (typeof value[l] !== 'string' || !value[l].trim()) validationErrors.push(`Tekst ontbreekt (${l}): ${where}`);
+    }
+    return;
+  }
+  for (const [key, child] of Object.entries(value)) checkTexts(child, `${where}.${key}`);
+}
+for (const [name, list] of Object.entries({ expertise, experience, publications, publicationNotes, education, additionalEducation, courses })) {
+  checkTexts(list, name);
 }
 
 // Controleer cv's en miniaturen
@@ -166,7 +181,6 @@ const LAST_MOD = getLastMod();
 
 // Cache-busting versies
 const vCss = hash8('styles.css');
-const vTr = hash8('translations.js');
 const vApp = hash8('app.js');
 
 const ICONS = {
@@ -196,25 +210,95 @@ function pageUrlFor(lang) {
   return lang === 'es' ? `${SITE_URL}/` : `${SITE_URL}/${lang}/`;
 }
 
-// Synchroon startscript in <head>:
-// 1) verwijdert .no-js en past direct het opgeslagen thema toe
-// 2) taalkeuze-volgorde op web: expliciete ?lang= (alleen voor dit bezoek, behoudt overige query-params),
-//    daarna opgeslagen voorkeur in localStorage (op / bij extern/direct bezoek),
-//    daarna browsertaal (navigator.languages) bij eerste bezoek zonder voorkeur
-// 3) zoekmachines/crawlers worden nooit omgeleid
-const HEAD_INIT_SCRIPT =
-  "(function(){var r=document.documentElement,t,sl,sy;r.classList.remove('no-js');try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(location.protocol!=='file:'){var b=r.getAttribute('data-base')||'',sp=null,q=null;try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}var go=function(l){var u=b+(l==='es'?(b?'':'./'):l+'/');if(sp){sp.delete('lang');var qs=sp.toString();if(qs)u+='?'+qs;}location.replace(u+location.hash);};if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed|inspectiontool|googleother/i.test(navigator.userAgent)){if(sl==='en'||sl==='nl'){go(sl);}else if(!sl){var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';for(var i=0;i<ls.length;i++){var c=String(ls[i]).toLowerCase().slice(0,2);if(c==='es'||c==='en'||c==='nl'){pick=c;break;}}if(!pick&&ls.length)pick='en';if(pick&&pick!=='es')go(pick);}}}if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');})();";
+// Scheidingspunt (·): dankzij de vaste spatie begint hij nooit een regel. In Instrument Sans is de punt maar
+// 0,1em breed; de smalle vaste spaties (U+202F) geven hem lucht. Koppen in Bodoni en regels met letterafstand
+// hebben die al en gebruiken DOT_TIGHT.
+const DOT = '&nbsp;&#8239;·&#8239; ';
+const DOT_TIGHT = '&nbsp;· ';
 
-// 404-startscript: ondersteunt zowel root (/) als GitHub Pages-subpad (/AngieRuiz/)
-// via data-base op <html> (zodat de CSP-script-hash op elke host identiek blijft),
-// herkent uitsluitend volledige taalsegmenten (/en/ of /nl/, dus niet /enlace-roto)
-// en zet <html lang>, paginatitel, kop, toelichting en teruglink in de juiste taal
-// (in EN/NL verdwijnen de anderstalige regels, zodat de pagina één taal spreekt).
-const ERR_INIT_SCRIPT =
-  "(function(){var r=document.documentElement,t,sl;try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}if(t==='light'||t==='dark')r.setAttribute('data-theme',t);var base=r.getAttribute('data-base')||'/';if(base==='/'&&/\\.github\\.io$/i.test(location.hostname)){var seg=location.pathname.split('/')[1];if(seg)base='/'+seg+'/';}var rel=location.pathname.indexOf(base)===0?location.pathname.slice(base.length):location.pathname.replace(/^\\//,'');var l=sl;if(/^en(\\/|$)/.test(rel))l='en';else if(/^nl(\\/|$)/.test(rel))l='nl';if(l==='en'||l==='nl')r.lang=l;addEventListener('DOMContentLoaded',function(){var h=document.querySelector('h1'),a=document.getElementById('homeLink'),T={en:['Page not found','This page <em>does not exist</em>','The link may have changed, or the address may contain a typo.','Back to home'],nl:['Pagina niet gevonden','Deze pagina <em>bestaat niet</em>','Mogelijk is de link gewijzigd of bevat het adres een typefout.','Naar de startpagina']}[l];if(a)a.href=base+(T?l+'/':'');if(!T)return;document.title=T[0]+' · Angie Paola Ruiz Tapias';if(h)h.innerHTML=T[1];[].forEach.call(document.querySelectorAll('p[data-l]'),function(p){if(p.getAttribute('data-l')==='es'){p.lang=l;p.textContent=T[2];}else{p.hidden=true;}});if(a)a.textContent=T[3];});})();";
+// Lopende tekst: scheidingspunten als hierboven, een getal blijft bij zijn eenheid en korte samenstellingen
+// (co-authored, on-site, hands-on) breken niet op het koppelteken.
+const glue = (html, dot = DOT) =>
+  html
+    .replace(/ · /g, dot)
+    .replace(/(\d(?:\.º|e|th|rd)?) (h|horas|hours|uur|hectáreas|hectare|semestre|semester)\b/g, '$1&nbsp;$2')
+    .replace(/\b(?:co|on|in|hands)-[a-z]+/gi, '<span class="nw">$&</span>');
+
+// Inline-scripts staan hier leesbaar en komen als één regel in de pagina (elke regel eindigt dus op ; , { of }).
+const oneLine = (code) =>
+  code
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('//'))
+    .join('');
+
+// Startscript in <head> van elke taalpagina; loopt vóór de eerste weergave.
+const HEAD_INIT_SCRIPT = oneLine(String.raw`
+  (function(){
+    var r=document.documentElement,t,sl,sy;
+    r.classList.remove('no-js');
+    // Opgeslagen thema direct toepassen
+    try{t=localStorage.getItem('ar-portfolio-theme');sl=localStorage.getItem('ar-portfolio-lang');}catch(e){}
+    try{sy=sessionStorage.getItem('ar-portfolio-scroll');}catch(e){}
+    if(t==='light'||t==='dark')r.setAttribute('data-theme',t);
+    // Taal: 1) ?lang= (alleen dit bezoek, overige parameters blijven), 2) eerder gekozen taal, 3) browsertaal.
+    // De laatste twee gelden alleen op / en niet voor zoekmachines of bij klikken binnen de site.
+    if(location.protocol!=='file:'){
+      var b=r.getAttribute('data-base')||'',sp=null,q=null;
+      try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}
+      var go=function(l){
+        var u=b+(l==='es'?(b?'':'./'):l+'/');
+        if(sp){sp.delete('lang');var qs=sp.toString();if(qs)u+='?'+qs;}
+        location.replace(u+location.hash);
+      };
+      if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}
+      else if(r.lang==='es'&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)&&
+      !/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|lighthouse|pagespeed|inspectiontool|googleother/i.test(navigator.userAgent)){
+        if(sl==='en'||sl==='nl'){go(sl);}
+        else if(!sl){
+          var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';
+          for(var i=0;i<ls.length;i++){
+            var c=String(ls[i]).toLowerCase().slice(0,2);
+            if(c==='es'||c==='en'||c==='nl'){pick=c;break;}
+          }
+          if(!pick&&ls.length)pick='en';
+          if(pick&&pick!=='es')go(pick);
+        }
+      }
+    }
+    // Openingsanimatie: niet bij "minder beweging" en niet na een taalwissel
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sy)r.classList.add('motion');
+  })();`);
+
+// Teksten van de 404-pagina die het script nodig heeft: EN en NL (Spaans staat in de HTML)
+const errorTexts = Object.fromEntries(
+  ['en', 'nl'].map((l) => [l, ['title', 'heading', 'text', 'home'].map((k) => translations[l][`error.${k}`])])
+);
+
+// Startscript van 404.html: past het thema toe en kiest de taal, eerst uit het adres (/en/… of /nl/…,
+// dus niet /enlace-roto) en anders de eerder gekozen taal. In EN/NL toont de pagina alleen die taal.
+const ERR_INIT_SCRIPT = oneLine(String.raw`
+  (function(){
+    var r=document.documentElement,m=/^\/(en|nl)(\/|$)/.exec(location.pathname),t,l;
+    try{t=localStorage.getItem('ar-portfolio-theme');l=localStorage.getItem('ar-portfolio-lang');}catch(e){}
+    if(t==='light'||t==='dark')r.setAttribute('data-theme',t);
+    if(m)l=m[1];
+    if(l!=='en'&&l!=='nl')return;
+    r.lang=l;
+    var T=${JSON.stringify(errorTexts)}[l];
+    addEventListener('DOMContentLoaded',function(){
+      var home=document.getElementById('homeLink');
+      document.title=T[0]+' · ${SITE.authorName}';
+      document.querySelector('h1').innerHTML=T[1];
+      [].forEach.call(document.querySelectorAll('p[lang]'),function(p){
+        if(p.lang==='es'){p.lang=l;p.textContent=T[2];}else p.hidden=true;
+      });
+      home.textContent=T[3];
+      home.href='/'+l+'/';
+    });
+  })();`);
 
 function buildJsonLd(lang, t) {
-  const url = pageUrlFor(lang);
   const sameAs = [SITE.linkedinUrl, SITE.instagramUrl, SITE.blogUrl, SITE.orcidUrl].filter(Boolean);
   const booksGraph = publications.map((b, i) => {
     const authors = (b.authors || [SITE.authorName]).map((name) =>
@@ -232,7 +316,7 @@ function buildJsonLd(lang, t) {
       bookFormat: 'https://schema.org/EBook',
       publisher: { '@type': 'Organization', name: b.publisher },
       author: authors,
-      url: `${url}#${b.id || `book-${i + 1}`}`,
+      url: `${SITE_URL}/#${b.id || `book-${i + 1}`}`,
     };
   });
 
@@ -240,9 +324,18 @@ function buildJsonLd(lang, t) {
     '@context': 'https://schema.org',
     '@graph': [
       {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        url: `${SITE_URL}/`,
+        name: SITE.siteName,
+        alternateName: SITE.authorName,
+        inLanguage: LANGS,
+      },
+      {
         '@type': 'ProfilePage',
-        url,
+        url: pageUrlFor(lang),
         inLanguage: lang,
+        isPartOf: { '@id': `${SITE_URL}/#website` },
         mainEntity: { '@id': `${SITE_URL}/#angie` },
       },
       {
@@ -254,7 +347,7 @@ function buildJsonLd(lang, t) {
         jobTitle: t('meta.jobTitle'),
         description: t('meta.ldDesc'),
         image: `${SITE_URL}/images/angie-retrato.jpg`,
-        url,
+        url: `${SITE_URL}/`,
         email: `mailto:${SITE.email}`,
         address: { '@type': 'PostalAddress', addressLocality: 'Barranquilla', addressCountry: 'CO' },
         knowsLanguage: ['es', 'en'],
@@ -276,17 +369,20 @@ function buildPage(lang) {
   const base = lang === 'es' ? '' : '../';
   const a = (p) => `${base}${p}`;
   const t = (key) => {
-    const d = translations[lang] || {};
-    return d[key] != null ? d[key] : translations.es[key] || '';
+    const text = translations[lang][key];
+    if (text == null) throw new Error(`Onbekende vertaalsleutel in build.mjs: ${key}`);
+    return text;
   };
-  const L = (v) => (v == null ? '' : typeof v === 'string' ? v : v[lang] != null ? v[lang] : v.es || '');
+  const L = (v) => (typeof v === 'string' ? v : v[lang]);
+  const txt = (v, dot) => glue(esc(L(v)), dot);
+  const say = (key, dot) => glue(esc(t(key)), dot);
 
   const canonical = pageUrlFor(lang);
   const ogImage = `${SITE_URL}/${t('meta.ogImage') || 'images/og-image.jpg'}`;
   const altLocales = LANGS.filter((l) => l !== lang).map((l) => translations[l]['meta.locale']);
-  const newTabSr = `<span class="sr-only"> (<span data-i18n="a11y.newTab">${esc(t('a11y.newTab'))}</span>)</span>`;
+  const newTabSr = `<span class="sr-only"> (${esc(t('a11y.newTab'))})</span>`;
 
-  // Relatieve taallinks (werken op /, /AngieRuiz/, én zonder JavaScript)
+  // Relatieve taallinks (werken ook zonder JavaScript)
   const relLangHref = (target) => base + (target === 'es' ? (base ? '' : './') : `${target}/`);
 
   // Blog-link met taalparameter
@@ -303,7 +399,7 @@ function buildPage(lang) {
   const waHref = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t('contact.waText'))}`;
   const phoneDisplayNbsp = esc(SITE.phoneDisplay).replace(/ /g, '&nbsp;');
 
-  // Cv-gegevens (beide versies krijgen echte links + data-attributen voor werking zonder translations.js)
+  // Cv: beide versies krijgen een echte link plus de gegevens die app.js bij het wisselen toont
   const hasCv = Boolean(SITE.cvUrl || SITE.cvEnUrl);
   const hasBothCvs = Boolean(SITE.cvUrl && SITE.cvEnUrl);
   const cvKey = lang === 'es' ? (SITE.cvUrl ? 'es' : 'en') : SITE.cvEnUrl ? 'en' : 'es';
@@ -322,11 +418,15 @@ function buildPage(lang) {
     file: 'CV-Angie-Paola-Ruiz-Tapias-English.pdf',
   };
   const activeCv = cvKey === 'es' ? cvEs : cvEn;
-
-  const cvMetaItems = ['PDF'];
-  if (activeCv.pages) cvMetaItems.push(`${activeCv.pages} ${t(activeCv.pages === 1 ? 'cv.page' : 'cv.pages')}`);
-  if (!hasBothCvs && t(`cv.${cvKey}`)) cvMetaItems.push(t(`cv.${cvKey}`));
-  if (activeCv.size) cvMetaItems.push(formatBytes(activeCv.size, lang));
+  const cvMeta = (cv) =>
+    [
+      'PDF',
+      cv.pages && `${cv.pages} ${t(cv.pages === 1 ? 'cv.page' : 'cv.pages')}`,
+      !hasBothCvs && t(`cv.${cvKey}`),
+      formatBytes(cv.size, lang),
+    ].filter(Boolean);
+  const cvOption = (key, cv, label) =>
+    `<a href="${esc(cv.url)}" data-cv="${key}" lang="${key}" data-thumb="${esc(cv.thumb)}" data-file="${esc(cv.file)}" data-meta="${esc(cvMeta(cv).join('|'))}"${cvKey === key ? ' aria-current="true"' : ''}>${label}</a>`;
 
   // Voorgerenderde secties
   const statementWordsHtml = t('statement.text')
@@ -338,17 +438,18 @@ function buildPage(lang) {
   const areasHtml = expertise
     .map(
       (item, i) =>
-        `<article class="area reveal" style="--i:${i % 3}"><span class="area-icon">${svg(ICONS[item.icon] || '')}</span><h3>${esc(L(item.title))}</h3><p>${esc(L(item.text))}</p><p class="area-tags">${esc(L(item.tags))}</p></article>`
+        `<article class="area reveal" style="--i:${i % 3}"><span class="area-icon">${svg(ICONS[item.icon] || '')}</span><h3>${txt(item.title)}</h3><p>${txt(item.text)}</p><p class="area-tags">${txt(item.tags, DOT_TIGHT)}</p></article>`
     )
     .join('');
 
   const timelineHtml = experience
     .map((x, i) => {
       const now = i === 0 && /actual|present|heden/i.test(L(x.date));
-      return `<li class="t-item reveal${now ? ' current' : ''}"><span class="t-dot" aria-hidden="true"></span><p class="t-date">${esc(L(x.date))}</p><div class="t-body"><h3 class="t-role">${esc(L(x.role))}</h3><p class="t-org">${esc(x.org)}${x.place ? ` <span>· ${esc(x.place)}</span>` : ''}</p><p class="t-text">${esc(L(x.text))}</p></div></li>`;
+      return `<li class="t-item reveal${now ? ' current' : ''}"><span class="t-dot" aria-hidden="true"></span><p class="t-date">${esc(L(x.date))}</p><div class="t-body"><h3 class="t-role">${txt(x.role, DOT_TIGHT)}</h3><p class="t-org">${txt(x.org)}${x.place ? `&nbsp;&#8239;<span>·&#8239; ${esc(x.place).replace(/ /g, '&nbsp;')}</span>` : ''}</p><p class="t-text">${txt(x.text)}</p></div></li>`;
     })
     .join('');
 
+  const hasPdfs = Boolean(SITE.bookDownloads && publications.some((b) => b.pdf));
   const langNote = t('pubs.langNote');
   const booksHtml = publications
     .map((b, i) => {
@@ -365,9 +466,8 @@ function buildPage(lang) {
         `data-book="${i}"`,
         `data-folder="${esc(b.folder || '')}"`,
         `data-pages="${esc(b.pages || 0)}"`,
-        `data-official-pages="${esc(b.officialPages || b.pages || 0)}"`,
         b.skippedPdfPages ? `data-skipped-pages="${esc(b.skippedPdfPages.join(','))}"` : '',
-        canPdf ? `data-pdf="${esc(b.pdf)}" data-pdf-size="${esc(pubSizes[i])}"` : '',
+        canPdf ? `data-pdf-size="${esc(formatBytes(pubSizes[i], lang))}"` : '',
         `data-title="${esc(b.title)}"`,
         `data-year="${esc(b.year || '')}"`,
         `data-isbn="${esc(b.isbn || '')}"`,
@@ -376,46 +476,57 @@ function buildPage(lang) {
         .join(' ');
       const inner = readable
         ? `<a class="book-open" href="${esc(bookHref)}" ${dataAttrs}>${cover}<span class="book-cta">${esc(t('pubs.read'))}${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7)}</span></a>`
-        : `<div class="book-static">${cover}</div>`;
+        : `<span class="book-static">${cover}</span>`;
       const displayPages = b.officialPages || b.pages;
       const metaParts = [];
-      if (b.isbn) metaParts.push(`ISBN ${esc(b.isbn)}`);
-      if (displayPages) metaParts.push(esc(`${displayPages} ${t('pubs.pages')}`));
-      const metaHtml = metaParts.join(' · ') + (langNote ? ` <span class="book-lang-tag">${esc(langNote)}</span>` : '');
-      return `<article class="book reveal" id="${esc(bookId)}" style="--i:${i}">${inner}${tr}${sum}${metaHtml ? `<p class="book-isbn">${metaHtml}</p>` : ''}</article>`;
+      if (b.isbn) metaParts.push(`ISBN&nbsp;${esc(b.isbn)}`);
+      if (displayPages) metaParts.push(`${displayPages}&nbsp;${esc(t('pubs.pages'))}`);
+      const metaHtml = `<span>${metaParts.join(DOT)}</span>${langNote ? ` <span class="book-lang-tag">${esc(langNote)}</span>` : ''}`;
+      return `<article class="book reveal" id="${esc(bookId)}" style="--i:${i}"><h3 class="book-head">${inner}</h3>${tr}${sum}${metaParts.length ? `<p class="book-isbn">${metaHtml}</p>` : ''}</article>`;
     })
     .join('');
 
   const pubNotesHtml = publicationNotes
-    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${esc(L(n.title))}</strong><span>${esc(L(n.meta))}</span></li>`)
+    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${txt(n.title)}</strong><span>${txt(n.meta)}</span></li>`)
     .join('');
 
   const degreesHtml = education
     .map((d) => {
       const ongoing = d.status === 'ongoing';
-      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span><span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)} · ${esc(L(d.place))}</p></li>`;
+      return `<li class="degree"><div class="degree-top"><span class="degree-years">${esc(L(d.years))}</span><span class="chip${ongoing ? ' ongoing' : ''}">${esc(t(ongoing ? 'edu.ongoing' : 'edu.done'))}</span></div><h3 class="degree-title">${esc(L(d.title))}</h3><p class="degree-school">${esc(d.school)}${DOT}${esc(L(d.place))}</p></li>`;
     })
     .join('');
 
   const additionalEduHtml = additionalEducation
     .map(
       (item, i) =>
-        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${esc(L(item.title))}<span class="course-org">${esc(item.org)}</span></span><span class="course-year">${esc(L(item.years))}</span></li>`
+        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(item.title)}<span class="course-org">${txt(item.org)}</span></span><span class="course-year">${esc(L(item.years))}</span></li>`
     )
     .join('');
 
   const coursesHtml = courses
-    .map((c, i) => {
-      const name = esc(L(c.name)).replace(/(\d) (h|uur)\b/g, '$1&nbsp;$2');
-      return `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${name}<span class="course-org">${esc(c.org)}</span></span><span class="course-year">${esc(c.year)}</span></li>`;
-    })
+    .map(
+      (c, i) =>
+        `<li class="reveal" style="--i:${i % 2}"><span class="course-name">${txt(c.name)}<span class="course-org">${txt(c.org)}</span></span><span class="course-year">${esc(c.year)}</span></li>`
+    )
     .join('');
 
   const extArrow = (sw = 2) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
 
+  // Het pijltje zit vast aan het laatste woord, zodat het nooit alleen op een nieuwe regel staat
+  const blogHint = esc(t('blog.hint')).replace(/(\S+)$/, `<span class="nw">$1${extArrow(1.8)}</span>`);
+
   const bookCount = publications.length;
-  const cvPageWord = t(activeCv.pages === 1 ? 'cv.page' : 'cv.pages');
+
+  const uiText = Object.fromEntries(
+    [
+      'nav.menu', 'nav.menuClose', 'theme.toDark', 'theme.toLight', 'pubs.kicker',
+      'reader.page', 'reader.of', 'reader.pdfPage', 'reader.zoom', 'reader.fit', 'reader.loading', 'reader.error', 'reader.retry',
+      'contact.copy', 'contact.copied', 'contact.selected', 'contact.selectedMac', 'contact.selectedTouch',
+    ].map((key) => [key, t(key)])
+  );
+  const uiTextJson = JSON.stringify(uiText).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
 <html lang="${lang}" class="no-js" data-base="${base}">
@@ -423,11 +534,11 @@ function buildPage(lang) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(t('meta.title'))}</title>
-<meta name="description" id="metaDesc" content="${esc(t('meta.desc'))}">
+<meta name="description" content="${esc(t('meta.desc'))}">
 <meta name="author" content="${esc(SITE.authorName)}">
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
-<script id="headInit">${HEAD_INIT_SCRIPT}</script>
+<script>${HEAD_INIT_SCRIPT}</script>
 
 <link rel="canonical" href="${canonical}">
 <link rel="alternate" hreflang="es" href="${pageUrlFor('es')}">
@@ -449,12 +560,14 @@ ${altLocales.map((loc) => `<meta property="og:locale:alternate" content="${esc(l
 <meta name="twitter:title" content="${esc(t('meta.ogTitle'))}">
 <meta name="twitter:description" content="${esc(t('meta.ogDesc'))}">
 <meta name="twitter:image" content="${ogImage}">
+<meta name="twitter:image:alt" content="${esc(t('meta.ogTitle'))}">
 <meta name="format-detection" content="telephone=no">
 
 <script type="application/ld+json">
 ${buildJsonLd(lang, t)}
 </script>
 
+<link rel="icon" href="${a('favicon.ico')}" sizes="32x32">
 <link rel="icon" href="${a('favicon.svg')}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${a('apple-touch-icon.png')}">
 
@@ -469,7 +582,7 @@ ${buildJsonLd(lang, t)}
 </head>
 <body>
 
-<a class="skip" href="#inicio" data-i18n="nav.skip">${esc(t('nav.skip'))}</a>
+<a class="skip" href="#inicio">${esc(t('nav.skip'))}</a>
 
 <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
 
@@ -480,15 +593,15 @@ ${buildJsonLd(lang, t)}
       <span class="brand-mark" aria-hidden="true">AR</span>
       <span class="brand-name">Angie Ruiz Tapias</span>
     </a>
-    <nav class="nav" aria-label="${esc(t('nav.main'))}" data-i18n-attr="aria-label:nav.main">
-      <a href="#perfil" data-i18n="nav.profile">${esc(t('nav.profile'))}</a>
-      <a href="#trayectoria" data-i18n="nav.career">${esc(t('nav.career'))}</a>
-      <a href="#publicaciones" data-i18n="nav.pubs">${esc(t('nav.pubs'))}</a>
-      <a href="#formacion" data-i18n="nav.edu">${esc(t('nav.edu'))}</a>
-      <a href="#contacto" data-i18n="nav.contact">${esc(t('nav.contact'))}</a>
-      <a class="nav-ext" href="${esc(blogHref)}" data-blog data-blog-wrap target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(2)}${newTabSr}</a>
+    <nav class="nav" aria-label="${esc(t('nav.main'))}">
+      <a href="#perfil">${esc(t('nav.profile'))}</a>
+      <a href="#trayectoria">${esc(t('nav.career'))}</a>
+      <a href="#publicaciones">${esc(t('nav.pubs'))}</a>
+      <a href="#formacion">${esc(t('nav.edu'))}</a>
+      <a href="#contacto">${esc(t('nav.contact'))}</a>
+      <a class="nav-ext" href="${esc(blogHref)}" target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(2)}${newTabSr}</a>
     </nav>
-    <div class="lang" role="group" aria-label="${esc(t('nav.lang'))}" data-i18n-attr="aria-label:nav.lang">
+    <div class="lang" role="group" aria-label="${esc(t('nav.lang'))}">
       ${LANGS.map(
         (code) =>
           `<a id="lang-${code}" href="${esc(relLangHref(code))}" hreflang="${code}" lang="${code}" data-lang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}<span class="sr-only"> (${LANG_NATIVE[code]})</span></a>`
@@ -498,20 +611,20 @@ ${buildJsonLd(lang, t)}
       <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/></svg>
     </button>
-    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="${esc(t('nav.menu'))}" data-label-open="${esc(t('nav.menu'))}" data-label-close="${esc(t('nav.menuClose'))}" data-i18n-attr="aria-label:nav.menu">
+    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="${esc(t('nav.menu'))}">
       <span class="bars" aria-hidden="true"><span></span><span></span></span>
     </button>
   </div>
 </header>
 
-<nav class="mobile-nav" id="mobileNav" aria-hidden="true" inert aria-label="${esc(t('nav.mobile'))}" data-i18n-attr="aria-label:nav.mobile">
+<nav class="mobile-nav" id="mobileNav" aria-hidden="true" inert aria-label="${esc(t('nav.mobile'))}">
   <div class="mobile-nav-list">
-    <a href="#perfil" style="--i:0" data-i18n="nav.profile">${esc(t('nav.profile'))}</a>
-    <a href="#trayectoria" style="--i:1" data-i18n="nav.career">${esc(t('nav.career'))}</a>
-    <a href="#publicaciones" style="--i:2" data-i18n="nav.pubs">${esc(t('nav.pubs'))}</a>
-    <a href="#formacion" style="--i:3" data-i18n="nav.edu">${esc(t('nav.edu'))}</a>
-    <a href="#contacto" style="--i:4" data-i18n="nav.contact">${esc(t('nav.contact'))}</a>
-    <a class="nav-ext" href="${esc(blogHref)}" style="--i:5" data-blog data-blog-wrap target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(1.5)}${newTabSr}</a>
+    <a href="#perfil" style="--i:0">${esc(t('nav.profile'))}</a>
+    <a href="#trayectoria" style="--i:1">${esc(t('nav.career'))}</a>
+    <a href="#publicaciones" style="--i:2">${esc(t('nav.pubs'))}</a>
+    <a href="#formacion" style="--i:3">${esc(t('nav.edu'))}</a>
+    <a href="#contacto" style="--i:4">${esc(t('nav.contact'))}</a>
+    <a class="nav-ext" href="${esc(blogHref)}" style="--i:5" target="_blank" rel="noopener"${blogHref ? '' : ' hidden'}>Blog${extArrow(1.5)}${newTabSr}</a>
   </div>
 </nav>
 
@@ -520,23 +633,23 @@ ${buildJsonLd(lang, t)}
   <!-- ══════════ HERO ══════════ -->
   <section class="hero wrap">
     <div class="hero-copy">
-      <p class="eyebrow load-in" style="--d:.15s" data-i18n="hero.eyebrow">${t('hero.eyebrow')}</p>
+      <p class="eyebrow load-in" style="--d:.15s">${say('hero.eyebrow', DOT_TIGHT)}</p>
       <h1 class="hero-name">
         <span class="line"><span class="line-inner" style="--d:.25s">${esc(SITE.givenName)}</span></span>
         <span class="line"><em class="line-inner" style="--d:.4s">${esc(SITE.familyName)}</em></span>
       </h1>
-      <p class="hero-lede load-in" style="--d:.6s" data-i18n="hero.lede">${t('hero.lede')}</p>
+      <p class="hero-lede load-in" style="--d:.6s">${glue(t('hero.lede'))}</p>
       <div class="hero-actions load-in" style="--d:.72s">
-        <a href="#trayectoria" class="btn btn-solid"><span data-i18n="hero.cta1">${esc(t('hero.cta1'))}</span>
+        <a href="#trayectoria" class="btn btn-solid"><span>${esc(t('hero.cta1'))}</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="#contacto" class="btn btn-ghost"><span data-i18n="hero.cta2">${esc(t('hero.cta2'))}</span></a>
+        <a href="#contacto" class="btn btn-ghost"><span>${esc(t('hero.cta2'))}</span></a>
         <a href="${hasCv ? esc(activeCv.url) : '#'}" class="btn btn-link" id="cvBtn"${hasCv ? ` download="${esc(activeCv.file)}"` : ' hidden'}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-          <span data-i18n="hero.cv">${esc(t('hero.cv'))}</span></a>
+          <span>${esc(t('hero.cv'))}</span></a>
       </div>
       <ul class="hero-facts load-in" style="--d:.84s">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.3"/></svg>${esc(SITE.location)}</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/></svg><span data-i18n="hero.fact">${esc(t('hero.fact'))}</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/></svg><span>${say('hero.fact')}</span></li>
       </ul>
     </div>
 
@@ -547,26 +660,26 @@ ${buildJsonLd(lang, t)}
             <source type="image/webp" sizes="(max-width:600px) min(56vw,236px), (max-width:980px) min(58vw,360px), 470px"
                     srcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w">
             <img src="${a('images/angie-retrato.jpg')}" width="1080" height="1440" fetchpriority="high" decoding="async"
-                 alt="${esc(t('hero.alt'))}" data-i18n-attr="alt:hero.alt">
+                 alt="${esc(t('hero.alt'))}">
           </picture>
         </div>
       </div>
       <span class="arch-outline" aria-hidden="true"></span>
-      <figcaption class="hero-badge"><strong>${bookCount}</strong><span data-i18n="hero.badge">${esc(t('hero.badge'))}</span></figcaption>
+      <figcaption class="hero-badge"><strong>${bookCount}</strong><span>${esc(t('hero.badge'))}</span></figcaption>
     </figure>
   </section>
 
   <!-- ══════════ STATEMENT ══════════ -->
   <section class="statement wrap" aria-labelledby="statementLabel">
-    <p class="label reveal" id="statementLabel" data-i18n="statement.label">${esc(t('statement.label'))}</p>
+    <p class="label reveal" id="statementLabel">${esc(t('statement.label'))}</p>
     <p class="statement-text" id="statementBox">
-      <span class="sr-only" data-i18n="statement.text">${esc(t('statement.text'))}</span>
+      <span class="sr-only">${esc(t('statement.text'))}</span>
       <span id="statementWords" aria-hidden="true">${statementWordsHtml}</span>
     </p>
   </section>
 
   <!-- ══════════ PERFIL ══════════ -->
-  <section class="profile wrap" id="perfil">
+  <section class="profile wrap" id="perfil" aria-labelledby="profileTitle">
     <figure class="profile-figure reveal-clip">
       <div class="frame">
         <div class="frame-media" data-parallax="-.06">
@@ -574,25 +687,25 @@ ${buildJsonLd(lang, t)}
             <source type="image/webp" sizes="(max-width:980px) min(100vw - 32px,440px), 38vw"
                     srcset="${a('images/angie-auditorio-480.webp')} 480w, ${a('images/angie-auditorio-720.webp')} 720w, ${a('images/angie-auditorio-1080.webp')} 1080w">
             <img src="${a('images/angie-auditorio.jpg')}" width="1080" height="1440" loading="lazy" decoding="async"
-                 alt="${esc(t('profile.alt'))}" data-i18n-attr="alt:profile.alt">
+                 alt="${esc(t('profile.alt'))}">
           </picture>
         </div>
       </div>
     </figure>
     <div class="profile-copy">
-      <p class="label reveal" data-i18n="profile.label">${esc(t('profile.label'))}</p>
-      <h2 class="section-title reveal" data-i18n="profile.title">${t('profile.title')}</h2>
-      <p class="reveal" data-i18n="profile.p1">${t('profile.p1')}</p>
-      <p class="reveal" data-i18n="profile.p2">${t('profile.p2')}</p>
-      <p class="reveal" data-i18n="profile.p3">${t('profile.p3')}</p>
+      <p class="label reveal">${esc(t('profile.label'))}</p>
+      <h2 class="section-title reveal" id="profileTitle">${t('profile.title')}</h2>
+      <p class="reveal">${glue(t('profile.p1'))}</p>
+      <p class="reveal">${glue(t('profile.p2'))}</p>
+      <p class="reveal">${glue(t('profile.p3'))}</p>
       <p class="profile-langs reveal">
-        <span class="profile-langs-label" data-i18n="profile.langsLabel">${esc(t('profile.langsLabel'))}</span>
-        <span data-i18n="profile.langs">${esc(t('profile.langs'))}</span>
+        <span class="profile-langs-label">${esc(t('profile.langsLabel'))}</span>
+        <span>${say('profile.langs')}</span>
       </p>
       <div class="stats reveal">
-        <div><p class="stat-num"><span data-count="7" aria-hidden="true">7</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">7+</span></p><p class="stat-label" data-i18n="stats.years">${esc(t('stats.years'))}</p></div>
-        <div><p class="stat-num"><span data-count="${bookCount}" aria-hidden="true">${bookCount}</span><span class="sr-only">${bookCount}</span></p><p class="stat-label" data-i18n="stats.books">${esc(t('stats.books'))}</p></div>
-        <div><p class="stat-num"><span data-count="10" aria-hidden="true">10</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">10+</span></p><p class="stat-label" data-i18n="stats.orgs">${esc(t('stats.orgs'))}</p></div>
+        <div><p class="stat-num"><span data-count="7" aria-hidden="true">7</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">7+</span></p><p class="stat-label">${esc(t('stats.years'))}</p></div>
+        <div><p class="stat-num"><span data-count="${bookCount}" aria-hidden="true">${bookCount}</span><span class="sr-only">${bookCount}</span></p><p class="stat-label">${esc(t('stats.books'))}</p></div>
+        <div><p class="stat-num"><span data-count="10" aria-hidden="true">10</span><span class="plus" aria-hidden="true">+</span><span class="sr-only">10+</span></p><p class="stat-label">${esc(t('stats.orgs'))}</p></div>
       </div>
     </div>
   </section>
@@ -602,12 +715,12 @@ ${buildJsonLd(lang, t)}
     <div class="wrap">
       <div class="section-head">
         <div>
-          <p class="label reveal" data-i18n="areas.label">${esc(t('areas.label'))}</p>
-          <h2 class="section-title reveal" id="areasTitle" data-i18n="areas.title">${t('areas.title')}</h2>
+          <p class="label reveal">${esc(t('areas.label'))}</p>
+          <h2 class="section-title reveal" id="areasTitle">${t('areas.title')}</h2>
         </div>
-        <p class="section-intro reveal" data-i18n="areas.intro">${esc(t('areas.intro'))}</p>
+        <p class="section-intro reveal">${say('areas.intro')}</p>
       </div>
-      <div class="areas-grid" id="areasGrid">${areasHtml}</div>
+      <div class="areas-grid">${areasHtml}</div>
     </div>
   </section>
 
@@ -615,14 +728,14 @@ ${buildJsonLd(lang, t)}
   <section class="career wrap" id="trayectoria" aria-labelledby="careerTitle">
     <div class="section-head">
       <div>
-        <p class="label reveal" data-i18n="career.label">${esc(t('career.label'))}</p>
-        <h2 class="section-title reveal" id="careerTitle" data-i18n="career.title">${t('career.title')}</h2>
+        <p class="label reveal">${esc(t('career.label'))}</p>
+        <h2 class="section-title reveal" id="careerTitle">${t('career.title')}</h2>
       </div>
-      <p class="section-intro reveal" data-i18n="career.intro">${esc(t('career.intro'))}</p>
+      <p class="section-intro reveal">${say('career.intro')}</p>
     </div>
-    <div class="timeline-wrap" id="timelineWrap">
+    <div class="timeline-wrap">
       <div class="timeline-rail" id="timelineRail" aria-hidden="true"><span class="timeline-fill" id="timelineFill"></span></div>
-      <ol class="timeline" id="timeline">${timelineHtml}</ol>
+      <ol class="timeline">${timelineHtml}</ol>
     </div>
   </section>
 
@@ -630,15 +743,15 @@ ${buildJsonLd(lang, t)}
   <section class="pubs wrap" id="publicaciones" aria-labelledby="pubsTitle">
     <div class="section-head">
       <div>
-        <p class="label reveal" data-i18n="pubs.label">${esc(t('pubs.label'))}</p>
-        <h2 class="section-title reveal" id="pubsTitle" data-i18n="pubs.title">${t('pubs.title')}</h2>
+        <p class="label reveal">${esc(t('pubs.label'))}</p>
+        <h2 class="section-title reveal" id="pubsTitle">${t('pubs.title')}</h2>
       </div>
-      <p class="section-intro reveal" data-i18n="pubs.intro">${esc(t('pubs.intro'))}</p>
+      <p class="section-intro reveal">${say('pubs.intro')}</p>
     </div>
-    <div class="books" id="books">${booksHtml}</div>
-    <ul class="pub-notes" id="pubNotes">${pubNotesHtml}</ul>
-    <p class="blog-hint reveal" data-blog-wrap${blogHref ? '' : ' hidden'}>
-      <a class="blog-link" href="${esc(blogHref)}" data-blog target="_blank" rel="noopener"><span><span data-i18n="blog.hint">${esc(t('blog.hint'))}</span>${extArrow(1.8)}</span>${newTabSr}</a>
+    <div class="books">${booksHtml}</div>
+    <ul class="pub-notes">${pubNotesHtml}</ul>
+    <p class="blog-hint reveal"${blogHref ? '' : ' hidden'}>
+      <a class="blog-link" href="${esc(blogHref)}" target="_blank" rel="noopener"><span>${blogHint}</span>${newTabSr}</a>
     </p>
   </section>
 
@@ -647,19 +760,19 @@ ${buildJsonLd(lang, t)}
     <div class="wrap">
       <div class="section-head">
         <div>
-          <p class="label reveal" data-i18n="edu.label">${esc(t('edu.label'))}</p>
-          <h2 class="section-title reveal" id="eduTitle" data-i18n="edu.title">${t('edu.title')}</h2>
+          <p class="label reveal">${esc(t('edu.label'))}</p>
+          <h2 class="section-title reveal" id="eduTitle">${t('edu.title')}</h2>
         </div>
-        <p class="section-intro reveal" data-i18n="edu.intro">${esc(t('edu.intro'))}</p>
+        <p class="section-intro reveal">${say('edu.intro')}</p>
       </div>
-      <ol class="degrees reveal" id="degrees">${degreesHtml}</ol>
+      <ol class="degrees reveal">${degreesHtml}</ol>
       <div class="edu-extra">
-        <h3 class="reveal" data-i18n="edu.additional">${esc(t('edu.additional'))}</h3>
-        <ul class="courses" id="additionalEdu">${additionalEduHtml}</ul>
+        <h3 class="reveal">${esc(t('edu.additional'))}</h3>
+        <ul class="courses">${additionalEduHtml}</ul>
       </div>
       <div class="edu-more">
-        <h3 class="reveal" data-i18n="edu.more">${esc(t('edu.more'))}</h3>
-        <ul class="courses" id="courses">${coursesHtml}</ul>
+        <h3 class="reveal">${esc(t('edu.more'))}</h3>
+        <ul class="courses">${coursesHtml}</ul>
       </div>
     </div>
   </section>
@@ -668,19 +781,19 @@ ${buildJsonLd(lang, t)}
   <section class="cv wrap" id="hoja-de-vida" aria-labelledby="cvTitle"${hasCv ? '' : ' hidden'}>
     <div class="cv-grid">
       <div class="cv-copy">
-        <p class="label reveal" data-i18n="cv.label">${esc(t('cv.label'))}</p>
-        <h2 class="section-title reveal" id="cvTitle" data-i18n="cv.title">${t('cv.title')}</h2>
-        <p class="section-intro reveal" data-i18n="cv.desc">${esc(t('cv.desc'))}</p>
-        <div class="cv-switch reveal" id="cvSwitch" role="group" aria-label="${esc(t('cv.version'))}" data-i18n-attr="aria-label:cv.version"${hasBothCvs ? '' : ' hidden'}>
-          <a href="${esc(cvEs.url)}" data-cv="es" lang="es" data-cv-thumb="${esc(cvEs.thumb)}" data-cv-pages="${cvEs.pages}" data-cv-size="${cvEs.size}" data-cv-file="${esc(cvEs.file)}" data-cv-pageword="${esc(cvPageWord)}"${cvKey === 'es' ? ' aria-current="true"' : ''}>Español</a>
-          <a href="${esc(cvEn.url)}" data-cv="en" lang="en" data-cv-thumb="${esc(cvEn.thumb)}" data-cv-pages="${cvEn.pages}" data-cv-size="${cvEn.size}" data-cv-file="${esc(cvEn.file)}" data-cv-pageword="${esc(cvPageWord)}"${cvKey === 'en' ? ' aria-current="true"' : ''}>English</a>
+        <p class="label reveal">${esc(t('cv.label'))}</p>
+        <h2 class="section-title reveal" id="cvTitle">${t('cv.title')}</h2>
+        <p class="section-intro reveal">${say('cv.desc')}</p>
+        <div class="cv-switch reveal" id="cvSwitch" role="group" aria-label="${esc(t('cv.version'))}"${hasBothCvs ? '' : ' hidden'}>
+          ${cvOption('es', cvEs, 'Español')}
+          ${cvOption('en', cvEn, 'English')}
         </div>
-        <ul class="cv-meta reveal" id="cvMeta">${cvMetaItems.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+        <ul class="cv-meta reveal" id="cvMeta">${cvMeta(activeCv).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
         <div class="cv-actions reveal">
           <a class="btn btn-solid" id="cvDownload" href="${hasCv ? esc(activeCv.url) : '#'}" download="${esc(activeCv.file)}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-            <span data-i18n="cv.download">${esc(t('cv.download'))}</span></a>
-          <a class="btn btn-ghost" id="cvView" href="${hasCv ? esc(activeCv.url) : '#'}" target="_blank" rel="noopener"><span data-i18n="cv.view">${esc(t('cv.view'))}</span>
+            <span>${esc(t('cv.download'))}</span></a>
+          <a class="btn btn-ghost" id="cvView" href="${hasCv ? esc(activeCv.url) : '#'}" target="_blank" rel="noopener"><span>${esc(t('cv.view'))}</span>
             ${extArrow(1.8)}${newTabSr}</a>
         </div>
       </div>
@@ -699,29 +812,29 @@ ${buildJsonLd(lang, t)}
   <section class="contact wrap" id="contacto" aria-labelledby="contactTitle">
     <div class="contact-grid">
       <div>
-        <p class="label reveal" data-i18n="contact.label">${esc(t('contact.label'))}</p>
-        <h2 class="section-title contact-title reveal" id="contactTitle" data-i18n="contact.title">${t('contact.title')}</h2>
-        <p class="section-intro reveal" data-i18n="contact.desc">${esc(t('contact.desc'))}</p>
+        <p class="label reveal">${esc(t('contact.label'))}</p>
+        <h2 class="section-title contact-title reveal" id="contactTitle">${t('contact.title')}</h2>
+        <p class="section-intro reveal">${say('contact.desc')}</p>
         <div class="contact-actions reveal">
-          <a class="btn btn-solid" href="mailto:${esc(SITE.email)}"><span data-i18n="contact.write">${esc(t('contact.write'))}</span>
+          <a class="btn btn-solid" href="mailto:${esc(SITE.email)}"><span>${esc(t('contact.write'))}</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a class="btn btn-ghost" href="${esc(waHref)}" data-wa target="_blank" rel="noopener"><span data-i18n="contact.whatsapp">${esc(t('contact.whatsapp'))}</span>${newTabSr}</a>
+          <a class="btn btn-ghost" href="${esc(waHref)}" target="_blank" rel="noopener"><span>${esc(t('contact.whatsapp'))}</span>${newTabSr}</a>
         </div>
       </div>
       <ul class="c-list reveal">
         <li class="c-item">
-          <span class="c-label" data-i18n="contact.email">${esc(t('contact.email'))}</span>
+          <span class="c-label">${esc(t('contact.email'))}</span>
           <a class="c-value" id="cEmail" href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>
           <span class="c-actions">
-            <button type="button" class="pill" data-copy="${esc(SITE.email)}" data-copy-label="${esc(t('contact.copy'))}" data-target="cEmail" aria-label="${esc(t('contact.copyEmail'))}" data-i18n-attr="aria-label:contact.copyEmail"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
+            <button type="button" class="pill" data-copy="${esc(SITE.email)}" data-target="cEmail" aria-label="${esc(t('contact.copyEmail'))}"><span>${esc(t('contact.copy'))}</span></button>
           </span>
         </li>
         <li class="c-item">
-          <span class="c-label" data-i18n="contact.phone">${esc(t('contact.phone'))}</span>
+          <span class="c-label">${esc(t('contact.phone'))}</span>
           <a class="c-value" id="cPhone" href="tel:${esc(SITE.phone)}">${phoneDisplayNbsp}</a>
           <span class="c-actions">
-            <button type="button" class="pill" data-copy="${esc(SITE.phoneDisplay)}" data-copy-label="${esc(t('contact.copy'))}" data-target="cPhone" aria-label="${esc(t('contact.copyPhone'))}" data-i18n-attr="aria-label:contact.copyPhone"><span data-i18n="contact.copy">${esc(t('contact.copy'))}</span></button>
-            <a class="pill" href="${esc(waHref)}" data-wa target="_blank" rel="noopener"><span class="sr-only" data-i18n="contact.openWhatsapp">${esc(t('contact.openWhatsapp'))}</span><span aria-hidden="true" data-i18n="contact.whatsapp">${esc(t('contact.whatsapp'))}</span>
+            <button type="button" class="pill" data-copy="${esc(SITE.phoneDisplay)}" data-target="cPhone" aria-label="${esc(t('contact.copyPhone'))}"><span>${esc(t('contact.copy'))}</span></button>
+            <a class="pill" href="${esc(waHref)}" target="_blank" rel="noopener"><span class="sr-only">${esc(t('contact.openWhatsapp'))}</span><span aria-hidden="true">${esc(t('contact.whatsapp'))}</span>
               ${extArrow(1.8)}${newTabSr}</a>
           </span>
         </li>
@@ -729,7 +842,7 @@ ${buildJsonLd(lang, t)}
           <span class="c-label">LinkedIn</span>
           <a class="c-value" href="${esc(SITE.linkedinUrl)}" target="_blank" rel="noopener"><span class="sr-only">LinkedIn: </span>${esc(SITE.authorName)}${newTabSr}</a>
           <span class="c-actions">
-            <a class="pill" href="${esc(SITE.linkedinUrl)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span data-i18n="contact.open">${esc(t('contact.open'))}</span>
+            <a class="pill" href="${esc(SITE.linkedinUrl)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span>${esc(t('contact.open'))}</span>
               ${extArrow(1.8)}</a>
           </span>
         </li>
@@ -737,20 +850,20 @@ ${buildJsonLd(lang, t)}
           <span class="c-label">Instagram</span>
           <a class="c-value" href="${esc(SITE.instagramUrl)}" target="_blank" rel="noopener"><span class="sr-only">Instagram: </span>${esc(SITE.instagramHandle)}${newTabSr}</a>
           <span class="c-actions">
-            <a class="pill" href="${esc(SITE.instagramUrl)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span data-i18n="contact.open">${esc(t('contact.open'))}</span>
+            <a class="pill" href="${esc(SITE.instagramUrl)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span>${esc(t('contact.open'))}</span>
               ${extArrow(1.8)}</a>
           </span>
         </li>
-        <li class="c-item" data-blog-wrap${blogHref ? '' : ' hidden'}>
+        <li class="c-item"${blogHref ? '' : ' hidden'}>
           <span class="c-label">Blog</span>
-          <a class="c-value" href="${esc(blogHref)}" data-blog target="_blank" rel="noopener"><span class="sr-only">Blog: </span>blog.angieruizconsulting.com${newTabSr}</a>
+          <a class="c-value" href="${esc(blogHref)}" target="_blank" rel="noopener"><span class="sr-only">Blog: </span>blog.angieruizconsulting.com${newTabSr}</a>
           <span class="c-actions">
-            <a class="pill" href="${esc(blogHref)}" data-blog target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span data-i18n="contact.read">${esc(t('contact.read'))}</span>
+            <a class="pill" href="${esc(blogHref)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span>${esc(t('contact.read'))}</span>
               ${extArrow(1.8)}</a>
           </span>
         </li>
         <li class="c-item">
-          <span class="c-label" data-i18n="contact.location">${esc(t('contact.location'))}</span>
+          <span class="c-label">${esc(t('contact.location'))}</span>
           <span class="c-value">${esc(SITE.location)}</span>
         </li>
       </ul>
@@ -759,39 +872,38 @@ ${buildJsonLd(lang, t)}
 </main>
 
 <!-- ══════════ BOEKENLEZER ══════════ -->
-<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle" hidden inert>
-  <p class="sr-only" data-i18n="reader.srHint">${esc(t('reader.srHint'))}</p>
-  <div class="reader-top">
+<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle"${hasPdfs ? ' aria-describedby="readerHint"' : ''} hidden inert>
+${hasPdfs ? `  <p class="sr-only" id="readerHint">${esc(t('reader.srHint'))}</p>\n` : ''}  <div class="reader-top">
     <div class="reader-meta">
       <p class="reader-kicker" id="readerKicker"></p>
       <h2 class="reader-title" id="readerTitle">${esc(t('reader.defaultTitle'))}</h2>
     </div>
     <a class="r-pill" id="readerPdf" href="#" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-      <span><span class="r-pill-verb" data-i18n="reader.pdfPrefix">${esc(t('reader.pdfPrefix'))}</span>PDF<span class="r-pill-verb" data-i18n="reader.pdfSuffix">${esc(t('reader.pdfSuffix'))}</span><span class="r-pill-size"></span></span></a>
+      <span><span class="r-pill-verb">${esc(t('reader.pdfPrefix'))}</span>PDF<span class="r-pill-verb">${esc(t('reader.pdfSuffix'))}</span><span class="r-pill-size"></span></span></a>
     <button type="button" class="r-btn" id="readerZoom" aria-pressed="false" aria-label="${esc(t('reader.zoom'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/><path class="i-zoom-v" d="M10.5 8v5"/></svg>
     </button>
-    <button type="button" class="r-btn" id="readerClose" aria-label="${esc(t('reader.close'))}" data-i18n-attr="aria-label:reader.close">
+    <button type="button" class="r-btn" id="readerClose" aria-label="${esc(t('reader.close'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
   <div class="reader-stage" id="readerStage">
-    <button type="button" class="r-btn reader-side prev" data-dir="-1" aria-label="${esc(t('reader.prev'))}" data-i18n-attr="aria-label:reader.prev">
+    <button type="button" class="r-btn reader-side prev" data-dir="-1" aria-label="${esc(t('reader.prev'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <div class="reader-pages" id="readerPages"></div>
-    <button type="button" class="r-btn reader-side next" data-dir="1" aria-label="${esc(t('reader.next'))}" data-i18n-attr="aria-label:reader.next">
+    <button type="button" class="r-btn reader-side next" data-dir="1" aria-label="${esc(t('reader.next'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
   </div>
   <div class="reader-bottom">
-    <button type="button" class="r-btn" data-dir="-1" aria-label="${esc(t('reader.prev'))}" data-i18n-attr="aria-label:reader.prev">
+    <button type="button" class="r-btn" data-dir="-1" aria-label="${esc(t('reader.prev'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
-    <input type="range" class="reader-range" id="readerRange" min="1" max="1" value="1" step="1" aria-label="${esc(t('reader.goto'))}" data-i18n-attr="aria-label:reader.goto">
+    <input type="range" class="reader-range" id="readerRange" min="1" max="1" value="1" step="1" aria-label="${esc(t('reader.goto'))}">
     <span class="reader-count" id="readerCount" aria-live="polite"></span>
-    <button type="button" class="r-btn" data-dir="1" aria-label="${esc(t('reader.next'))}" data-i18n-attr="aria-label:reader.next">
+    <button type="button" class="r-btn" data-dir="1" aria-label="${esc(t('reader.next'))}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
   </div>
@@ -803,64 +915,69 @@ ${buildJsonLd(lang, t)}
       <span class="brand-mark" aria-hidden="true">AR</span>
       <span>
         <span class="footer-name">${esc(SITE.authorName)}</span>
-        <span class="footer-role" data-i18n="hero.eyebrow">${esc(t('hero.eyebrow'))}</span>
+        <span class="footer-role">${say('hero.eyebrow')}</span>
       </span>
     </a>
     <ul class="footer-links">
       <li><a href="${esc(SITE.linkedinUrl)}" target="_blank" rel="noopener">LinkedIn${extArrow(2)}${newTabSr}</a></li>
       <li><a href="${esc(SITE.instagramUrl)}" target="_blank" rel="noopener">Instagram${extArrow(2)}${newTabSr}</a></li>
-      <li data-blog-wrap${blogHref ? '' : ' hidden'}><a href="${esc(blogHref)}" data-blog target="_blank" rel="noopener">Blog${extArrow(2)}${newTabSr}</a></li>
-      <li id="footerCvItem"${hasCv ? '' : ' hidden'}><a href="#hoja-de-vida" data-i18n="cv.label">${esc(t('cv.label'))}</a></li>
+      <li${blogHref ? '' : ' hidden'}><a href="${esc(blogHref)}" target="_blank" rel="noopener">Blog${extArrow(2)}${newTabSr}</a></li>
+      <li${hasCv ? '' : ' hidden'}><a href="#hoja-de-vida">${esc(t('cv.label'))}</a></li>
     </ul>
     <div class="footer-base">
-      <span data-i18n="footer.text">${esc(t('footer.text'))}</span>
-      <a class="to-top" href="#inicio"><span data-i18n="footer.top">${esc(t('footer.top'))}</span>
+      <span>© <span id="year">${SITE.copyrightYear}</span> ${esc(SITE.authorName)}</span>
+      <a class="to-top" href="#inicio"><span>${esc(t('footer.top'))}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
     </div>
   </div>
 </footer>
 <span class="sr-only" id="liveStatus" role="status" aria-live="polite"></span>
 
-<script src="${a(`translations.js?v=${vTr}`)}" defer></script>
+<script type="application/json" id="uiText">${uiTextJson}</script>
 <script src="${a(`app.js?v=${vApp}`)}" defer></script>
 </body>
 </html>
 `;
 }
 
-function build404(basePath) {
-  const bp = basePath;
+function build404() {
+  const es = translations.es;
+  // Zonder herkende taal: Spaans, met de Engelse en Nederlandse tekst er kleiner onder
+  const alt = (l) =>
+    `<p class="alt" lang="${l}">${esc(translations[l]['error.heading'].replace(/<[^>]+>/g, ''))}. ${esc(translations[l]['error.text'])}</p>`;
   return `<!DOCTYPE html>
-<html lang="es" data-base="${bp}">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
-<title>Página no encontrada · ${esc(SITE.authorName)}</title>
+<title>${esc(es['error.title'])} · ${esc(SITE.authorName)}</title>
 <script>${ERR_INIT_SCRIPT}</script>
-<link rel="icon" href="${bp}favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="${bp}apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 900;font-display:swap;src:url(${bp}fonts/bodoni-moda.woff2) format('woff2')}
-@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 900;font-display:swap;src:url(${bp}fonts/bodoni-moda-italic.woff2) format('woff2')}
-@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(${bp}fonts/instrument-sans.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 900;font-display:swap;src:url(/fonts/bodoni-moda-italic.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/instrument-sans.woff2) format('woff2')}
 :root{--paper:#F3F2EC;--ink:#1D2520;--muted:#58615A;--sage:#5E7251;--brass:#9C7B4E}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}}
 :root[data-theme="dark"]{--paper:#121714;--ink:#E9EBE3;--muted:#A1A99E;--sage:#A9BB96;--brass:#C9A673;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:32px;background:var(--paper);color:var(--ink);
   font-family:'Instrument Sans','Helvetica Neue',Arial,sans-serif;font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased}
 main{max-width:34rem}
 .mark{display:grid;place-items:center;width:46px;height:46px;margin-bottom:36px;border-radius:50%;border:1px solid var(--brass);
-  font-family:'Bodoni Moda',Georgia,serif;font-style:italic;font-size:1.15rem}
-h1{margin:0 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-size:clamp(2.2rem,1.4rem + 4vw,3.6rem);line-height:1.06;letter-spacing:-.018em;font-variation-settings:"opsz" 30}
+  font-family:'Bodoni Moda',Georgia,serif;font-style:italic;font-size:min(1.15rem,24px)}
+h1{margin:0 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-size:clamp(2.2rem,1.4rem + 4vw,3.6rem);line-height:1.06;letter-spacing:-.018em;font-variation-settings:"opsz" 30;text-wrap:balance}
 @media (max-resolution:1.99dppx),(-webkit-max-device-pixel-ratio:1.99){h1,.mark{font-variation-settings:"opsz" 12}}
 h1 em{color:var(--sage)}
-p{margin:0;color:var(--muted)}
+p{margin:0;color:var(--muted);text-wrap:pretty}
 p.alt{margin-top:8px;font-size:.92rem}
-a{display:inline-flex;align-items:center;min-height:50px;margin-top:34px;padding:0 26px;border-radius:999px;background:var(--ink);color:var(--paper);
+a{display:inline-flex;align-items:center;min-height:50px;margin-top:34px;padding:0 26px;border:1px solid transparent;border-radius:999px;background:var(--ink);color:var(--paper);
   text-decoration:none;font-size:.78rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;transition:background-color .3s ease}
 a:hover{background:var(--sage)}
 a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
@@ -869,11 +986,11 @@ a:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 <body>
 <main>
   <span class="mark" aria-hidden="true">AR</span>
-  <h1>Esta página <em>no existe</em></h1>
-  <p lang="es" data-l="es">Es posible que el enlace haya cambiado o que la dirección tenga un error.</p>
-  <p class="alt" lang="en" data-l="en">This page does not exist. The link may have changed.</p>
-  <p class="alt" lang="nl" data-l="nl">Deze pagina bestaat niet. Mogelijk is de link gewijzigd.</p>
-  <a href="${bp}" id="homeLink">Ir al inicio</a>
+  <h1>${es['error.heading']}</h1>
+  <p lang="es">${esc(es['error.text'])}</p>
+  ${alt('en')}
+  ${alt('nl')}
+  <a href="/" id="homeLink">${esc(es['error.home'])}</a>
 </main>
 </body>
 </html>
@@ -948,8 +1065,6 @@ function buildHeaders() {
   Cache-Control: public, max-age=2592000
 /app.js
   Cache-Control: public, max-age=2592000
-/translations.js
-  Cache-Control: public, max-age=2592000
 
 # Lettertypen veranderen nooit: een jaar bewaren.
 /fonts/*
@@ -967,6 +1082,8 @@ function buildHeaders() {
 /docs/*
   Cache-Control: public, max-age=86400
 
+/favicon.ico
+  Cache-Control: public, max-age=604800
 /favicon.svg
   Cache-Control: public, max-age=604800
 /apple-touch-icon.png
@@ -978,10 +1095,37 @@ const generated = {
   'index.html': buildPage('es'),
   'en/index.html': buildPage('en'),
   'nl/index.html': buildPage('nl'),
-  '404.html': build404(SITE_BASE),
+  '404.html': build404(),
   'sitemap.xml': buildSitemap(),
   _headers: buildHeaders(),
 };
+
+// Elke interne verwijzing in de gemaakte pagina's moet kloppen: bestand aanwezig, #anker aanwezig, id uniek.
+const brokenLinks = [];
+for (const [rel, html] of Object.entries(generated).filter(([name]) => name.endsWith('.html'))) {
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) brokenLinks.push(`${rel}: id "${id}" komt vaker voor`);
+  for (const [, attr, value] of html.matchAll(/\s(href|src|srcset|imagesrcset|data-thumb|aria-labelledby|aria-describedby|aria-controls)="([^"]*)"/g)) {
+    if (attr.startsWith('aria-')) {
+      if (!ids.includes(value)) brokenLinks.push(`${rel}: ${attr} verwijst naar onbekend id "${value}"`);
+      continue;
+    }
+    const urls = attr.endsWith('srcset') ? value.split(',').map((part) => part.trim().split(/\s+/)[0]) : [value];
+    for (const url of urls) {
+      if (/^(https?|mailto|tel):/.test(url)) continue;
+      const [file, anchor] = url.split('#');
+      if (anchor && !file && !ids.includes(anchor)) brokenLinks.push(`${rel}: anker #${anchor} bestaat niet`);
+      if (!file) continue;
+      const target = path.posix.join(file.startsWith('/') ? '' : path.posix.dirname(rel), file.split('?')[0]);
+      const page = target.endsWith('/') || target === '.' ? path.posix.join(target, 'index.html') : target;
+      if (!generated[page.replace(/^\//, '')] && !exists(page)) brokenLinks.push(`${rel}: ${url} bestaat niet`);
+    }
+  }
+}
+if (brokenLinks.length) {
+  console.error('BUILD AFGEBROKEN — verkeerde verwijzingen:\n' + brokenLinks.map((e) => `  - ${e}`).join('\n'));
+  process.exit(1);
+}
 
 if (CHECK_ONLY) {
   // <lastmod> in sitemap.xml komt uit de git-datum en verandert dus vanzelf bij elke commit op een
@@ -999,11 +1143,11 @@ if (CHECK_ONLY) {
     console.error(`CHECK MISLUKT — gegenereerde bestanden wijken af (draai 'node build.mjs'): ${diffs.join(', ')}`);
     process.exit(1);
   }
-  console.log(`CHECK GESLAAGD — alle media, reeksen, vertalingen en ${Object.keys(generated).length} gegenereerde bestanden zijn actueel.`);
+  console.log(`CHECK GESLAAGD — media, teksten en links kloppen en ${Object.keys(generated).length} gegenereerde bestanden zijn actueel.`);
   process.exit(0);
 }
 
-// Bij --out=<dir>: schone publicatiemap zonder build.mjs, README of .git
+// Bij --out=<dir>: schone publicatiemap zonder build.mjs, translations.js, README of .git
 if (OUT_DIR !== ROOT) {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -1018,7 +1162,7 @@ if (OUT_DIR !== ROOT) {
       filter: (src) => path.basename(src) !== '.DS_Store',
     });
   };
-  for (const f of ['styles.css', 'app.js', 'translations.js', 'favicon.svg', 'apple-touch-icon.png', 'robots.txt']) {
+  for (const f of ['styles.css', 'app.js', 'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'robots.txt']) {
     copyFile(f);
   }
   for (const d of ['fonts', 'images', 'docs', 'libros']) {
@@ -1033,5 +1177,5 @@ for (const [rel, content] of Object.entries(generated)) {
 }
 
 console.log(
-  `Built -> ${path.relative(ROOT, OUT_DIR) || '.'} (base=${SITE_BASE}, css=${vCss}, tr=${vTr}, app=${vApp}, lastmod=${LAST_MOD})`
+  `Built -> ${path.relative(ROOT, OUT_DIR) || '.'} (css=${vCss}, app=${vApp}, lastmod=${LAST_MOD})`
 );

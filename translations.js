@@ -4,8 +4,9 @@
  * ================================================================
  *
  *  Alle teksten en gegevens van de site staan in dit bestand.
- *  Draai na aanpassingen `node build.mjs` om index.html, en/index.html,
- *  nl/index.html, sitemap.xml en _headers automatisch bij te werken.
+ *  Draai na aanpassingen `node build.mjs`: dat controleert de inhoud en werkt
+ *  de pagina's in alle drie de talen bij. Alleen de build leest dit bestand;
+ *  bezoekers laden het niet, want alle tekst staat al in de HTML.
  *
  *  1. SITE          algemene instellingen, contactgegevens en cv-links
  *  2. translations  korte teksten per taal — es is de hoofdtaal
@@ -53,9 +54,6 @@ const SITE = {
   cvEnThumb: "docs/cv-english-p1.webp",
   cvEnPages: 4,
 
-  // Taal bij eerste bezoek.
-  defaultLang: "es",
-
   // Knop "Descargar PDF" in de boekenlezer (bestanden staan in libros/).
   // Zet op false als de boeken alleen bekeken mogen worden.
   bookDownloads: true,
@@ -63,7 +61,10 @@ const SITE = {
   // Adres van haar blog. Verschijnt in de menubalk (ook het mobiele menu),
   // als regel bij Contact en als klein linkje onder Publicaties; de gekozen
   // taal gaat mee (?lang=es/en/nl). Leeg laten ("") = alle verwijzingen weg.
-  blogUrl: "https://blog.angieruizconsulting.com/"
+  blogUrl: "https://blog.angieruizconsulting.com/",
+
+  // Jaartal in de voettekst (© 2026). Loopt in de browser vanzelf mee met het lopende jaar.
+  copyrightYear: 2026
 };
 
 // ── 2. KORTE TEKSTEN ───────────────────────────────────────────
@@ -84,7 +85,7 @@ const translations = {
     "a11y.newTab":      "abre en una nueva pestaña",
     // Titel van het browsertabblad en de omschrijving voor zoekmachines & social media
     "meta.title":       "Angie Paola Ruiz Tapias · Economista, MBA y consultora",
-    "meta.desc":        "Economista, MBA y doctorante en Psicología Empresarial. Consultoría socioempresarial, gestión de proyectos, contratación pública y docencia universitaria en Barranquilla, Colombia.",
+    "meta.desc":        "Economista y MBA en Barranquilla, Colombia: consultoría socioempresarial, gestión de proyectos, contratación pública y docencia universitaria.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Economista, MBA",
     "meta.ogDesc":      "Consultoría socioempresarial, gestión de proyectos, contratación pública y docencia universitaria.",
     "meta.ogImage":     "images/og-image.jpg",
@@ -149,7 +150,6 @@ const translations = {
     "reader.zoom":      "Ampliar página",
     "reader.fit":       "Ver página completa",
     "reader.goto":      "Ir a la página",
-    "reader.pdf":       "Descargar PDF",
     "reader.pdfPrefix": "Descargar ",
     "reader.pdfSuffix": "",
     "reader.defaultTitle": "Lector de publicaciones",
@@ -186,15 +186,17 @@ const translations = {
     "contact.openWhatsapp": "Escribir por WhatsApp",
     "contact.waText":   "Hola Angie, vi tu portafolio profesional y me gustaría conversar contigo.",
     "contact.open":     "Abrir",
-    "contact.openLinkedIn": "Abrir perfil de LinkedIn",
-    "contact.openInstagram": "Abrir perfil de Instagram",
-    "contact.openBlog": "Leer el blog",
     "contact.read":     "Leer",
     "contact.write":    "Escribir un correo",
     "blog.hint":        "Ideas, notas y novedades en el blog",
 
-    "footer.text":      "© 2026 Angie Paola Ruiz Tapias",
-    "footer.top":       "Volver arriba"
+    "footer.top":       "Volver arriba",
+
+    // Pagina bij een onbekend adres (404.html)
+    "error.title":      "Página no encontrada",
+    "error.heading":    "Esta página <em>no existe</em>",
+    "error.text":       "Es posible que el enlace haya cambiado o que la dirección tenga un error.",
+    "error.home":       "Ir al inicio"
   },
 
   en: {
@@ -211,7 +213,7 @@ const translations = {
     "nav.skip":         "Skip to content",
     "a11y.newTab":      "opens in a new tab",
     "meta.title":       "Angie Paola Ruiz Tapias · Economist, MBA and consultant",
-    "meta.desc":        "Economist, MBA and doctoral candidate in Business Psychology. Socio-business consulting, project management, public procurement and university teaching in Barranquilla, Colombia.",
+    "meta.desc":        "Economist and MBA in Barranquilla, Colombia: socio-business consulting, project management, public procurement and university teaching.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Economist, MBA",
     "meta.ogDesc":      "Socio-business consulting, project management, public procurement and university teaching.",
     "meta.ogImage":     "images/og-image-en.jpg",
@@ -276,7 +278,6 @@ const translations = {
     "reader.zoom":      "Zoom in",
     "reader.fit":       "Show full page",
     "reader.goto":      "Go to page",
-    "reader.pdf":       "Download PDF",
     "reader.pdfPrefix": "Download ",
     "reader.pdfSuffix": "",
     "reader.defaultTitle": "Publication reader",
@@ -313,15 +314,16 @@ const translations = {
     "contact.openWhatsapp": "Message on WhatsApp",
     "contact.waText":   "Hello Angie, I visited your portfolio and would like to get in touch.",
     "contact.open":     "Open",
-    "contact.openLinkedIn": "Open LinkedIn profile",
-    "contact.openInstagram": "Open Instagram profile",
-    "contact.openBlog": "Read the blog",
     "contact.read":     "Read",
     "contact.write":    "Send an email",
     "blog.hint":        "Ideas, notes and news on the blog",
 
-    "footer.text":      "© 2026 Angie Paola Ruiz Tapias",
-    "footer.top":       "Back to top"
+    "footer.top":       "Back to top",
+
+    "error.title":      "Page not found",
+    "error.heading":    "This page <em>does not exist</em>",
+    "error.text":       "The link may have changed, or the address may contain a typo.",
+    "error.home":       "Back to home"
   },
 
   nl: {
@@ -338,7 +340,7 @@ const translations = {
     "nav.skip":         "Naar de inhoud",
     "a11y.newTab":      "opent in een nieuw tabblad",
     "meta.title":       "Angie Paola Ruiz Tapias · Econoom, MBA en consultant",
-    "meta.desc":        "Econoom, MBA en promovendus Bedrijfspsychologie. Sociaal-economisch advies, projectmanagement, overheidscontracten en universitair onderwijs in Barranquilla, Colombia.",
+    "meta.desc":        "Econoom en MBA in Barranquilla, Colombia: sociaal-economisch advies, projectmanagement, overheidscontracten en universitair onderwijs.",
     "meta.ogTitle":     "Angie Paola Ruiz Tapias · Econoom, MBA",
     "meta.ogDesc":      "Sociaal-economisch advies, projectmanagement, overheidscontracten en universitair onderwijs.",
     "meta.ogImage":     "images/og-image-nl.jpg",
@@ -403,7 +405,6 @@ const translations = {
     "reader.zoom":      "Pagina vergroten",
     "reader.fit":       "Hele pagina tonen",
     "reader.goto":      "Ga naar pagina",
-    "reader.pdf":       "PDF downloaden",
     "reader.pdfPrefix": "",
     "reader.pdfSuffix": " downloaden",
     "reader.defaultTitle": "Publicatielezer",
@@ -440,15 +441,16 @@ const translations = {
     "contact.openWhatsapp": "Bericht sturen via WhatsApp",
     "contact.waText":   "Hallo Angie, ik heb je portfolio bekeken en kom graag met je in contact.",
     "contact.open":     "Openen",
-    "contact.openLinkedIn": "LinkedIn-profiel openen",
-    "contact.openInstagram": "Instagram-profiel openen",
-    "contact.openBlog": "Blog lezen",
     "contact.read":     "Lezen",
     "contact.write":    "E-mail sturen",
     "blog.hint":        "Ideeën, notities en nieuws op de blog",
 
-    "footer.text":      "© 2026 Angie Paola Ruiz Tapias",
-    "footer.top":       "Terug naar boven"
+    "footer.top":       "Terug naar boven",
+
+    "error.title":      "Pagina niet gevonden",
+    "error.heading":    "Deze pagina <em>bestaat niet</em>",
+    "error.text":       "Mogelijk is de link gewijzigd of bevat het adres een typefout.",
+    "error.home":       "Naar de startpagina"
   }
 };
 
@@ -554,7 +556,7 @@ const experience = [
     place: "Barranquilla",
     text: {
       es: "Coordinación pedagógica del convenio entre el Ministerio de las Culturas, las Artes y los Saberes y la Universidad del Atlántico, incluido el diseño de su plan de contingencia.",
-      en: "Led the pedagogical implementation of the agreement between Colombia's Ministry of Culture, Arts and Knowledge and Universidad del Atlántico, including its contingency plan.",
+      en: "Led the pedagogical implementation of the agreement between Colombia's Ministry of Cultures, Arts and Knowledge and Universidad del Atlántico, including its contingency plan.",
       nl: "Pedagogische coördinatie van het convenant tussen het Colombiaanse ministerie van Cultuur en de Universidad del Atlántico, inclusief het ontwerp van het continuïteitsplan."
     }
   },
@@ -699,7 +701,7 @@ const experience = [
 // summary = korte toelichting in één zin.
 // officialPages = officieel aantal pagina's (colofon/PDF); pages = aantal leesbeelden in libros/<folder>/.
 // skippedPdfPages = overgeslagen blanco PDF-pagina's (voor paginamapping in de lezer).
-// publisher = uitgever volgens colofon; affiliation = institutionele affiliatie van de auteurs.
+// publisher = uitgever volgens colofon.
 // authors = exacte auteursvolgorde volgens het colofon.
 const publications = [
   {
@@ -717,7 +719,6 @@ const publications = [
     },
     year: "2026",
     publisher: "Sello Editorial CUL",
-    affiliation: "Universidad del Atlántico",
     authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-8-0",
     folder: "estrategias-2026",
@@ -740,7 +741,6 @@ const publications = [
     },
     year: "2026",
     publisher: "Sello Editorial CUL",
-    affiliation: "Universidad del Atlántico",
     authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-9-7",
     folder: "sinergias-2026",
@@ -753,7 +753,7 @@ const publications = [
     title: "Fundamentos y Clasificación de Costos en la Producción Textil para el Sector Salud",
     translated: {
       en: "Cost Fundamentals and Classification in Textile Production for the Health Sector",
-      nl: "Kostenbasis en kostenclassificatie in textielproductie voor de zorgsector"
+      nl: "Grondbeginselen en classificatie van kosten in de textielproductie voor de zorgsector"
     },
     summary: {
       es: "Análisis técnico y clasificación de estructuras de costos en la confección textil para el sector salud.",
@@ -762,7 +762,6 @@ const publications = [
     },
     year: "2025",
     publisher: "Sello Editorial CUL",
-    affiliation: "Universidad del Atlántico",
     authors: ["Graciela Esther Villamil", "Angie Paola Ruiz Tapias", "Hugo Gaspar Hernández Palma"],
     isbn: "978-628-95468-5-9",
     folder: "costos",
@@ -785,12 +784,12 @@ const publicationNotes = [
   {
     title: {
       es: "Póster «Una Perspectiva para la Divulgación Científica», con reconocimiento de la Facultad de Ciencias Económicas",
-      en: "Poster “Una Perspectiva para la Divulgación Científica”, recognized by the Faculty of Economics",
-      nl: "Poster “Una Perspectiva para la Divulgación Científica”, onderscheiden door de Faculteit Economie"
+      en: "Poster “Una Perspectiva para la Divulgación Científica”, recognized by the Faculty of Economic Sciences",
+      nl: "Poster “Una Perspectiva para la Divulgación Científica”, onderscheiden door de Faculteit Economische Wetenschappen"
     },
     meta: {
       es: "Encuentro Internacional de Semilleros de Investigación · 2021",
-      en: "International Meeting of Research Groups · 2021",
+      en: "International Meeting of Undergraduate Research Groups · 2021",
       nl: "Internationale bijeenkomst van onderzoeksgroepen · 2021"
     }
   }
@@ -836,9 +835,8 @@ const education = [
 const additionalEducation = [
   {
     years: { es: "2022 – actual", en: "2022 – present", nl: "2022 – heden" },
-    status: "ongoing",
     title: {
-      es: "Cursando Contaduría Pública (6.° semestre) e Inglés (3.° semestre)",
+      es: "Cursando Contaduría Pública (6.º semestre) e Inglés (3.º semestre)",
       en: "In progress: Public Accounting (6th semester) and English (3rd semester)",
       nl: "Lopend: Accountancy (6e semester) en Engels (3e semester)"
     },
@@ -846,7 +844,6 @@ const additionalEducation = [
   },
   {
     years: { es: "2015 – 2016", en: "2015 – 2016", nl: "2015 – 2016" },
-    status: "done",
     title: {
       es: "Técnico Laboral · Auxiliar en Comercio Exterior",
       en: "Technical Certificate · Foreign Trade Assistant",

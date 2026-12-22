@@ -1,362 +1,31 @@
+/* Alle tekst staat al in de HTML (gemaakt door build.mjs uit translations.js).
+   Dit script voegt alleen gedrag toe; zonder JavaScript blijft de pagina volledig leesbaar. */
 (function () {
   'use strict';
 
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fx = !reduce;
-  var LANGS = ['es', 'en', 'nl'];
   var STORE_KEY = 'ar-portfolio-lang';
   var SCROLL_KEY = 'ar-portfolio-scroll';
   var BASE = root.getAttribute('data-base') || '';
   var IS_FILE = location.protocol === 'file:';
-  var HAS_TR = typeof translations !== 'undefined';
-  var HAS_SITE = typeof SITE !== 'undefined';
   var $ = function (id) { return document.getElementById(id); };
 
-  function assetUrl(p) {
-    if (!p) return '';
-    if (/^(https?:|mailto:|tel:|\/)/i.test(p)) return p;
-    return BASE + p;
-  }
+  // Teksten die pas na een handeling verschijnen, in de taal van de pagina
+  var uiText = {};
+  try { uiText = JSON.parse($('uiText').textContent); } catch (e) {}
+  function t(key) { return uiText[key] || ''; }
 
-  // ── Iconen voor de expertisegebieden ──
-  var ICONS = {
-    consult: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.8 14.2c2.3-.1 4.1 1.3 4.7 4.3"/>',
-    projects: '<path d="M12 20v-8"/><path d="M12 12c0-4 2.7-6.5 7-6.5 0 4.2-2.8 6.5-7 6.5Z"/><path d="M12 14.5C12 11.3 9.9 9.5 5 9.5c0 3.4 2.2 5 7 5Z"/><path d="M7.5 20h9"/>',
-    procurement: '<rect x="5.5" y="3.5" width="13" height="17" rx="1.6"/><path d="M9 8.5h6M9 12h6M9 16l1.8 1.7 3.7-3.7"/>',
-    teaching: '<path d="M3.5 6.5c2.8-1 5.6-1 8.5 1 2.9-2 5.7-2 8.5-1V18c-2.8-1-5.6-1-8.5 1-2.9-2-5.7-2-8.5-1Z"/><path d="M12 7.5V19"/>',
-    research: '<path d="M4 20h16"/><path d="M7 17v-5M11.5 17V7M16 17v-8"/>',
-    marketing: '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M18.6 6.5a7.5 7.5 0 0 1 0 11"/>'
-  };
-  var COVERS = ['var(--cover-1)', 'var(--cover-2)', 'var(--cover-3)'];
-
-  // ── Taal ──
-  function detectBrowserLang() {
-    var ls = navigator.languages && navigator.languages.length ? navigator.languages : (navigator.language ? [navigator.language] : []);
-    for (var i = 0; i < ls.length; i++) {
-      var c = String(ls[i]).toLowerCase().slice(0, 2);
-      if (LANGS.indexOf(c) > -1) return c;
-    }
-    return ls.length ? 'en' : 'es';
-  }
-  var initialLang = LANGS.indexOf(root.lang) > -1 ? root.lang : 'es';
-  var lang = (function () {
-    var q = null;
-    try { q = new URLSearchParams(location.search).get('lang'); } catch (e) {}
-    if (q && LANGS.indexOf(q) > -1) return q;
-    if (IS_FILE) {
-      try { var s = localStorage.getItem(STORE_KEY); if (s && LANGS.indexOf(s) > -1) return s; } catch (e) {}
-      if (initialLang === 'es') return detectBrowserLang();
-    }
-    return initialLang || (HAS_SITE && SITE.defaultLang) || 'es';
-  })();
-
-  function t(key) {
-    if (!HAS_TR) return '';
-    var d = translations[lang] || {};
-    return d[key] != null ? d[key] : (translations.es && translations.es[key] != null ? translations.es[key] : '');
-  }
-  function L(v) {
-    if (v == null) return '';
-    if (typeof v === 'string') return v;
-    return v[lang] != null ? v[lang] : (v.es || '');
-  }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
-  function svg(paths, sw) {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.5) +
-      '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
-  }
-  // Decimale SI-eenheden (1000 bytes = 1 KB, 1.000.000 bytes = 1 MB) — gelijk aan macOS/web
-  function formatBytes(bytes) {
-    if (!bytes) return '';
-    if (bytes < 1000000) return Math.max(1, Math.round(bytes / 1000)) + ' KB';
-    return (bytes / 1000000).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' MB';
-  }
+  // Klik met een toets of de middelste muisknop: de browser opent de link zelf (nieuw tabblad)
+  function opensElsewhere(e) { return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1; }
 
-  // Lees de actuele bestandsgroottes vanaf de door build.mjs gegenereerde HTML (enige waarheid)
-  var DOM_CV_SIZES = {};
-  if ($('cvSwitch')) {
-    $('cvSwitch').querySelectorAll('a[data-cv]').forEach(function (el) {
-      var sz = parseInt(el.getAttribute('data-cv-size') || '0', 10);
-      if (sz) DOM_CV_SIZES[el.getAttribute('data-cv')] = sz;
-    });
-  }
-  var DOM_BOOK_SIZES = {};
-  document.querySelectorAll('.book-open[data-book]').forEach(function (el) {
-    var sz = parseInt(el.getAttribute('data-pdf-size') || '0', 10);
-    if (sz) DOM_BOOK_SIZES[el.getAttribute('data-book')] = sz;
-  });
-
-  // ── Lijsten opbouwen (voor in-page taalwissel op file://) ──
-  function renderLists() {
-    if (!HAS_TR) return;
-
-    if (typeof expertise !== 'undefined' && $('areasGrid')) {
-      $('areasGrid').innerHTML = expertise.map(function (a, i) {
-        return '<article class="area reveal" style="--i:' + (i % 3) + '">' +
-          '<span class="area-icon">' + svg(ICONS[a.icon] || '') + '</span>' +
-          '<h3>' + esc(L(a.title)) + '</h3>' +
-          '<p>' + esc(L(a.text)) + '</p>' +
-          '<p class="area-tags">' + esc(L(a.tags)) + '</p></article>';
-      }).join('');
-    }
-
-    if (typeof experience !== 'undefined' && $('timeline')) {
-      $('timeline').innerHTML = experience.map(function (x, i) {
-        var now = i === 0 && /actual|present|heden/i.test(L(x.date));
-        return '<li class="t-item reveal' + (now ? ' current' : '') + '">' +
-          '<span class="t-dot" aria-hidden="true"></span>' +
-          '<p class="t-date">' + esc(L(x.date)) + '</p>' +
-          '<div class="t-body">' +
-            '<h3 class="t-role">' + esc(L(x.role)) + '</h3>' +
-            '<p class="t-org">' + esc(x.org) + (x.place ? ' <span>· ' + esc(x.place) + '</span>' : '') + '</p>' +
-            '<p class="t-text">' + esc(L(x.text)) + '</p>' +
-          '</div></li>';
-      }).join('');
-    }
-
-    if (typeof publications !== 'undefined' && $('books')) {
-      var langNote = t('pubs.langNote');
-      $('books').innerHTML = publications.map(function (b, i) {
-        var readable = !!(b.folder && b.pages);
-        var below = lang === 'es' ? b.subtitle : (b.translated && b.translated[lang]);
-        var tr = below ? '<p class="book-tr"' + (lang === 'es' ? ' lang="es"' : '') + '>' + esc(below) + '</p>' : '';
-        var sum = b.summary && L(b.summary) ? '<p class="book-summary">' + esc(L(b.summary)) + '</p>' : '';
-        var kicker = t('pubs.kicker') + (b.year ? ' · ' + b.year : '');
-        var cover =
-          '<span class="book-cover" style="--cover:' + COVERS[i % COVERS.length] + '">' +
-            '<span class="book-kicker">' + esc(kicker) + '</span>' +
-            '<span class="book-title" lang="es">' + esc(b.title) + '</span>' +
-            '<span class="book-pub">' + esc(b.publisher) + '</span>' +
-          '</span>';
-        var canPdf = HAS_SITE && SITE.bookDownloads && b.pdf;
-        var bookHref = canPdf ? assetUrl(b.pdf) : '#' + (b.id || ('libro-' + (i + 1)));
-        var diskSize = DOM_BOOK_SIZES[String(i)] || b.pdfSize || 0;
-        var dataAttrs =
-          ' data-book="' + i + '"' +
-          ' data-folder="' + esc(b.folder || '') + '"' +
-          ' data-pages="' + esc(b.pages || 0) + '"' +
-          ' data-official-pages="' + esc(b.officialPages || b.pages || 0) + '"' +
-          (b.skippedPdfPages ? ' data-skipped-pages="' + esc(b.skippedPdfPages.join(',')) + '"' : '') +
-          (canPdf ? ' data-pdf="' + esc(b.pdf) + '" data-pdf-size="' + esc(diskSize) + '"' : '') +
-          ' data-title="' + esc(b.title) + '"' +
-          ' data-year="' + esc(b.year || '') + '"' +
-          ' data-isbn="' + esc(b.isbn || '') + '"';
-        var inner = readable
-          ? '<a class="book-open" href="' + esc(bookHref) + '"' + dataAttrs + '>' + cover +
-              '<span class="book-cta">' + esc(t('pubs.read')) +
-              svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 1.7) + '</span></a>'
-          : '<div class="book-static">' + cover + '</div>';
-        var displayPages = b.officialPages || b.pages;
-        var metaParts = [];
-        if (b.isbn) metaParts.push('ISBN ' + esc(b.isbn));
-        if (displayPages) metaParts.push(esc(displayPages + ' ' + t('pubs.pages')));
-        var metaHtml = metaParts.join(' · ') + (langNote ? ' <span class="book-lang-tag">' + esc(langNote) + '</span>' : '');
-        return '<article class="book reveal"' + (b.id ? ' id="' + esc(b.id) + '"' : '') + ' style="--i:' + i + '">' + inner + tr + sum +
-          (metaHtml ? '<p class="book-isbn">' + metaHtml + '</p>' : '') + '</article>';
-      }).join('');
-    }
-
-    if (typeof publicationNotes !== 'undefined' && $('pubNotes')) {
-      $('pubNotes').innerHTML = publicationNotes.map(function (n, i) {
-        return '<li class="reveal" style="--i:' + i + '"><strong>' + esc(L(n.title)) + '</strong><span>' + esc(L(n.meta)) + '</span></li>';
-      }).join('');
-    }
-
-    if (typeof education !== 'undefined' && $('degrees')) {
-      $('degrees').innerHTML = education.map(function (d) {
-        var ongoing = d.status === 'ongoing';
-        return '<li class="degree">' +
-          '<div class="degree-top"><span class="degree-years">' + esc(L(d.years)) + '</span>' +
-          '<span class="chip' + (ongoing ? ' ongoing' : '') + '">' + esc(t(ongoing ? 'edu.ongoing' : 'edu.done')) + '</span></div>' +
-          '<h3 class="degree-title">' + esc(L(d.title)) + '</h3>' +
-          '<p class="degree-school">' + esc(d.school) + ' · ' + esc(L(d.place)) + '</p></li>';
-      }).join('');
-    }
-
-    if (typeof additionalEducation !== 'undefined' && $('additionalEdu')) {
-      $('additionalEdu').innerHTML = additionalEducation.map(function (item, i) {
-        return '<li class="reveal" style="--i:' + (i % 2) + '"><span class="course-name">' + esc(L(item.title)) +
-          '<span class="course-org">' + esc(item.org) + '</span></span>' +
-          '<span class="course-year">' + esc(L(item.years)) + '</span></li>';
-      }).join('');
-    }
-
-    if (typeof courses !== 'undefined' && $('courses')) {
-      $('courses').innerHTML = courses.map(function (c, i) {
-        var name = esc(L(c.name)).replace(/(\d) (h|uur)\b/g, '$1&nbsp;$2');
-        return '<li class="reveal" style="--i:' + (i % 2) + '"><span class="course-name">' + name +
-          '<span class="course-org">' + esc(c.org) + '</span></span>' +
-          '<span class="course-year">' + esc(c.year) + '</span></li>';
-      }).join('');
-    }
-  }
-
-  // ── Cv (werkt ook wanneer translations.js niet laadt via DOM data-attributen) ──
-  var CVS = {}, cvPick = null, wantedThumb = null;
-  if (HAS_SITE) {
-    if (SITE.cvUrl) CVS.es = { url: assetUrl(SITE.cvUrl), thumb: assetUrl(SITE.cvThumb), pages: SITE.cvPages, size: DOM_CV_SIZES.es || SITE.cvSize || 0, file: 'Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf' };
-    if (SITE.cvEnUrl) CVS.en = { url: assetUrl(SITE.cvEnUrl), thumb: assetUrl(SITE.cvEnThumb), pages: SITE.cvEnPages, size: DOM_CV_SIZES.en || SITE.cvEnSize || 0, file: 'CV-Angie-Paola-Ruiz-Tapias-English.pdf' };
-  } else if ($('cvSwitch')) {
-    $('cvSwitch').querySelectorAll('a[data-cv]').forEach(function (el) {
-      var key = el.getAttribute('data-cv');
-      var url = el.getAttribute('href');
-      if (key && url && url !== '#') {
-        CVS[key] = {
-          url: url,
-          thumb: el.getAttribute('data-cv-thumb') || '',
-          pages: parseInt(el.getAttribute('data-cv-pages') || '0', 10),
-          size: parseInt(el.getAttribute('data-cv-size') || '0', 10),
-          file: el.getAttribute('data-cv-file') || url.split('/').pop(),
-          pageWord: el.getAttribute('data-cv-pageword') || ''
-        };
-      }
-    });
-  }
-
-  function showThumbError(th, mock) {
-    th.classList.remove('swap');
-    th.hidden = true;
-    th.removeAttribute('src');
-    if (mock) mock.hidden = false;
-  }
-
-  function syncCv() {
-    if (!CVS || !(CVS.es || CVS.en)) return;
-    var k = cvPick || (lang === 'es' ? 'es' : 'en');
-    if (!CVS[k]) k = CVS.es ? 'es' : 'en';
-    var cv = CVS[k];
-    if ($('cvBtn')) {
-      $('cvBtn').href = cv.url;
-      $('cvBtn').setAttribute('download', cv.file);
-    }
-    ['cvDownload', 'cvView', 'cvDoc'].forEach(function (id) { if ($(id)) $(id).href = cv.url; });
-    if ($('cvDownload')) $('cvDownload').setAttribute('download', cv.file);
-    if ($('cvSwitch')) {
-      $('cvSwitch').querySelectorAll('a[data-cv]').forEach(function (el) {
-        if (el.getAttribute('data-cv') === k) el.setAttribute('aria-current', 'true');
-        else el.removeAttribute('aria-current');
-      });
-    }
-    if ($('cvMeta')) {
-      var meta = ['PDF'];
-      var pw = HAS_TR ? t(cv.pages === 1 ? 'cv.page' : 'cv.pages') : cv.pageWord;
-      if (cv.pages && pw) meta.push(cv.pages + ' ' + pw);
-      if (HAS_TR && !(CVS.es && CVS.en) && t('cv.' + k)) meta.push(t('cv.' + k));
-      if (cv.size) meta.push(formatBytes(cv.size));
-      if (meta.length > 1) {
-        $('cvMeta').innerHTML = meta.map(function (m) { return '<li>' + esc(String(m)) + '</li>'; }).join('');
-      }
-    }
-    var th = $('cvThumb');
-    if (!th) return;
-    var mock = th.previousElementSibling;
-    if (!cv.thumb) { showThumbError(th, mock); return; }
-    wantedThumb = cv.thumb;
-    var currentSrc = th.getAttribute('src');
-    if (!currentSrc) {
-      th.onload = function () {
-        if (wantedThumb !== cv.thumb) return;
-        th.hidden = false;
-        if (mock) mock.hidden = true;
-      };
-      th.onerror = function () { showThumbError(th, mock); };
-      th.src = cv.thumb;
-      if (th.complete && th.naturalWidth) { th.hidden = false; if (mock) mock.hidden = true; }
-    } else if (currentSrc !== cv.thumb) {
-      th.classList.add('swap');
-      var pre = new Image();
-      pre.onload = function () {
-        setTimeout(function () {
-          if (wantedThumb !== cv.thumb) return;
-          th.src = cv.thumb;
-          th.hidden = false;
-          if (mock) mock.hidden = true;
-          th.classList.remove('swap');
-        }, 200);
-      };
-      pre.onerror = function () {
-        if (wantedThumb !== cv.thumb) return;
-        showThumbError(th, mock);
-      };
-      pre.src = cv.thumb;
-    } else {
-      th.classList.remove('swap');
-      if (th.complete) {
-        if (th.naturalWidth) { th.hidden = false; if (mock) mock.hidden = true; }
-        else showThumbError(th, mock);
-      } else {
-        th.onload = function () { if (wantedThumb === cv.thumb) { th.hidden = false; if (mock) mock.hidden = true; } };
-        th.onerror = function () { showThumbError(th, mock); };
-      }
-    }
-  }
-
-  // Pijltje van de bloglink vast aan het laatste woord
-  var blogArrow = null;
-  function glueBlogArrow() {
-    document.querySelectorAll('.blog-link [data-i18n]').forEach(function (n) {
-      var loose = n.parentNode.querySelector(':scope > svg');
-      if (loose) { blogArrow = loose.outerHTML; loose.remove(); }
-      if (blogArrow && !n.querySelector('svg')) {
-        n.innerHTML = n.innerHTML.replace(/(\S+)\s*$/, '<span class="nw">$1' + blogArrow + '</span>');
-      }
-    });
-  }
-
-  function syncBlog() {
-    if (!HAS_SITE) return;
-    var url = SITE.blogUrl || '';
-    document.querySelectorAll('[data-blog-wrap]').forEach(function (n) { n.hidden = !url; });
-    if (!url) return;
-    var href = url;
-    try { var u = new URL(url); u.searchParams.set('lang', lang); href = u.href; } catch (e) {}
-    document.querySelectorAll('[data-blog]').forEach(function (a) { a.href = href; });
-  }
-
-  function syncWhatsApp() {
-    if (!HAS_TR) return;
-    var num = (HAS_SITE && SITE.whatsapp) || '573043635747';
-    var msg = t('contact.waText');
-    var href = 'https://wa.me/' + num + (msg ? '?text=' + encodeURIComponent(msg) : '');
-    document.querySelectorAll('[data-wa]').forEach(function (a) { a.href = href; });
-  }
-
-  function applyStrings() {
-    if (!HAS_TR) return;
-    document.querySelectorAll('[data-i18n]').forEach(function (n) {
-      var v = t(n.getAttribute('data-i18n'));
-      if (v) n.innerHTML = v;
-    });
-    document.querySelectorAll('[data-i18n-attr]').forEach(function (n) {
-      n.getAttribute('data-i18n-attr').split(';').forEach(function (pair) {
-        var p = pair.split(':');
-        if (p.length === 2) {
-          var v = t(p[1].trim());
-          if (v) n.setAttribute(p[0].trim(), v);
-        }
-      });
-    });
-    glueBlogArrow();
-    if (t('meta.title')) document.title = t('meta.title');
-    if (t('meta.desc') && $('metaDesc')) $('metaDesc').setAttribute('content', t('meta.desc'));
-    if ($('statementWords') && t('statement.text')) {
-      var words = t('statement.text').trim().split(/\s+/);
-      $('statementWords').innerHTML = words.map(function (w) { return '<span class="w">' + esc(w) + '</span>'; }).join(' ');
-    }
-    syncCv();
-    syncBlog();
-    syncWhatsApp();
-  }
-
-  function langPath(target) {
-    return BASE + (target === 'es' ? (BASE ? '' : './') : target + '/');
-  }
-
+  // ── Taalkeuze (echte links, versterkt met voorkeur + positiebehoud) ──
   // Positie vastleggen voor de taalwissel. Alle taalversies hebben exact dezelfde opbouw
   // (zelfde secties, functies, boeken, opleidingen …). We onthouden welk onderdeel op de leeslijn
   // (net onder de kop) staat en hoe ver daarin; de nieuwe pagina zet datzelfde punt weer op die
@@ -386,48 +55,28 @@
     return { a: pick, n: list.length, f: r.height ? (line - r.top) / r.height : 0, at: Math.round(line), y: y };
   }
 
-  function setLang(next) {
-    if (LANGS.indexOf(next) === -1) return;
-    try { localStorage.setItem(STORE_KEY, next); } catch (e) {}
-    // Huidige taal opnieuw gekozen: alleen de voorkeur onthouden, niets opnieuw opbouwen
-    if (next === lang) return;
-
-    if (!IS_FILE && next !== initialLang) {
-      var st = captureScrollState();
-      try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(st)); } catch (e) {}
-      var dest = langPath(next);
+  document.querySelectorAll('.lang a[data-lang]').forEach(function (a) {
+    // Lokaal geopend (file://) toont een map geen pagina: verwijs dan naar index.html zelf
+    if (IS_FILE) a.href += 'index.html';
+    a.addEventListener('click', function (e) {
+      if (opensElsewhere(e)) return;
+      e.preventDefault();
+      var next = a.getAttribute('data-lang'), dest = a.href;
+      try { localStorage.setItem(STORE_KEY, next); } catch (err) {}
+      if (next === root.lang) return;
+      try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(captureScrollState())); } catch (err) {}
       // Behoud overige URL-parameters (bv. utm_source), maar verwijder lang en verouderde ankers
       try {
         var sp = new URLSearchParams(location.search);
         sp.delete('lang');
         var qs = sp.toString();
         if (qs) dest += '?' + qs;
-      } catch (e) {}
-      var hash = location.hash;
-      if (hash && hash.length > 1) {
-        var hEl = $(hash.slice(1));
-        if (hEl && Math.abs(hEl.getBoundingClientRect().top) < 220) dest += hash;
-      }
+      } catch (err) {}
+      var target = location.hash.length > 1 && $(location.hash.slice(1));
+      if (target && Math.abs(target.getBoundingClientRect().top) < 220) dest += location.hash;
       location.href = dest;
-      return;
-    }
-
-    // Lokaal via file:// (of al op dezelfde statische pagina)
-    lang = next;
-    root.lang = next;
-    document.querySelectorAll('.lang a[data-lang]').forEach(function (a) {
-      if (a.getAttribute('data-lang') === next) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
     });
-    applyStrings();
-    renderLists();
-    collect();
-    setupReveals();
-    syncThemeUi();
-    syncMenuLabel();
-    syncReaderUi(true);
-    update();
-  }
+  });
 
   // ── Onthullen bij scrollen ──
   var pending = [];
@@ -444,7 +93,6 @@
   function checkReveals(vh) {
     if (!pending.length) return;
     pending = pending.filter(function (n) {
-      if (!n.isConnected) return false;
       if (n.getBoundingClientRect().top < vh * 0.9) { n.classList.add('in'); return false; }
       return true;
     });
@@ -559,10 +207,8 @@
   function menuOpen() { return menuBtn && menuBtn.getAttribute('aria-expanded') === 'true'; }
   function syncMenuLabel() {
     if (!menuBtn) return;
-    var open = menuOpen();
-    var lbl = (HAS_TR && t(open ? 'nav.menuClose' : 'nav.menu')) ||
-      menuBtn.getAttribute(open ? 'data-label-close' : 'data-label-open') || '';
-    if (lbl) menuBtn.setAttribute('aria-label', lbl);
+    var label = t(menuOpen() ? 'nav.menuClose' : 'nav.menu');
+    if (label) menuBtn.setAttribute('aria-label', label);
   }
   function setMenu(open, restoreFocus) {
     if (!menuBtn || !mnav) return;
@@ -608,12 +254,10 @@
     return a === 'dark' || a === 'light' ? a : systemTheme();
   }
   function syncThemeUi() {
-    if (themeBtn && HAS_TR) {
-      var label = t(currentTheme() === 'dark' ? 'theme.toLight' : 'theme.toDark');
-      if (label) {
-        themeBtn.setAttribute('aria-label', label);
-        themeBtn.setAttribute('title', label);
-      }
+    var label = t(currentTheme() === 'dark' ? 'theme.toLight' : 'theme.toDark');
+    if (themeBtn && label) {
+      themeBtn.setAttribute('aria-label', label);
+      themeBtn.setAttribute('title', label);
     }
     var forced = root.hasAttribute('data-theme');
     var paper = getComputedStyle(root).getPropertyValue('--paper').trim();
@@ -650,7 +294,7 @@
   if (darkMq.addEventListener) darkMq.addEventListener('change', syncThemeUi);
   new MutationObserver(syncThemeUi).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  // ── Boekenlezer (werkt ook zonder translations.js via data-attributen op .book-open) ──
+  // ── Boekenlezer (boekgegevens staan als data-attributen op .book-open) ──
   var reader = $('reader'), rStage = $('readerStage'), rPages = $('readerPages');
   var rRange = $('readerRange'), rCount = $('readerCount'), rZoom = $('readerZoom'), rPdf = $('readerPdf');
   var PAGE_W = 1100, PAGE_H = 1556, ASPECT = PAGE_W / PAGE_H;
@@ -658,45 +302,30 @@
   var rangeTimer = null, closeTimer = null, backTimer = null, openRaf = 0;
   var behind = function () { return [$('inicio'), header, document.querySelector('footer'), $('mobileNav'), document.querySelector('.skip')]; };
 
-  function getBookData(idx, trigger) {
-    var el = trigger || document.querySelector('.book-open[data-book="' + idx + '"]');
-    var domSize = DOM_BOOK_SIZES[String(idx)] || (el ? parseInt(el.getAttribute('data-pdf-size') || '0', 10) : 0);
-    if (typeof publications !== 'undefined' && publications[idx]) {
-      var pub = publications[idx];
-      return {
-        title: pub.title,
-        year: pub.year,
-        isbn: pub.isbn,
-        folder: pub.folder,
-        pages: pub.pages,
-        officialPages: pub.officialPages || pub.pages,
-        skippedPdfPages: pub.skippedPdfPages || null,
-        pdf: pub.pdf,
-        pdfSize: domSize || pub.pdfSize || 0
-      };
-    }
-    if (!el) return null;
-    var pages = parseInt(el.getAttribute('data-pages') || '0', 10);
-    var folder = el.getAttribute('data-folder') || '';
+  function getBookData(idx) {
+    var el = document.querySelector('.book-open[data-book="' + idx + '"]');
+    var pages = el ? parseInt(el.getAttribute('data-pages'), 10) : 0;
+    var folder = el && el.getAttribute('data-folder');
     if (!folder || !pages) return null;
-    var skipAttr = el.getAttribute('data-skipped-pages') || '';
+    var skipped = el.getAttribute('data-skipped-pages');
+    var pdfSize = el.getAttribute('data-pdf-size') || '';
     return {
+      el: el,
       title: el.getAttribute('data-title') || '',
       year: el.getAttribute('data-year') || '',
       isbn: el.getAttribute('data-isbn') || '',
       folder: folder,
       pages: pages,
-      officialPages: parseInt(el.getAttribute('data-official-pages') || String(pages), 10),
-      skippedPdfPages: skipAttr ? skipAttr.split(',').map(function (n) { return parseInt(n, 10); }) : null,
-      pdf: el.getAttribute('data-pdf') || '',
-      pdfSize: domSize
+      skippedPdfPages: skipped ? skipped.split(',').map(Number) : null,
+      // Alleen met een downloadbare pdf is er een bestandsgrootte en wijst de link naar die pdf
+      pdf: pdfSize ? el.getAttribute('href') : '',
+      pdfSize: pdfSize
     };
   }
 
   // Koppelt leesbeeld-index (0-based) aan de officiële PDF-pagina wanneer blanco pagina's zijn overgeslagen
   function pdfPageFor(b, readerIdx) {
-    var skipped = b && b.skippedPdfPages;
-    if (!skipped || !skipped.length) return readerIdx + 1;
+    var skipped = b.skippedPdfPages;
     var pdfP = 0, seen = 0;
     while (seen <= readerIdx) {
       pdfP++;
@@ -710,7 +339,7 @@
     var w = rStage.clientWidth, h = rStage.clientHeight;
     return w >= 900 && w / Math.max(h, 1) > 1.15;
   }
-  function pageUrl(i) { return assetUrl('libros/' + book.folder + '/' + (i < 9 ? '0' : '') + (i + 1) + '.webp'); }
+  function pageUrl(b, i) { return BASE + 'libros/' + b.folder + '/' + (i < 9 ? '0' : '') + (i + 1) + '.webp'; }
   function visiblePages(idx) {
     var c = idx != null ? idx : cur;
     if (!isSpread() || c === 0) return [c];
@@ -744,15 +373,14 @@
   }
   function preload(i) {
     if (navigator.connection && navigator.connection.saveData) return;
-    if (book && i >= 0 && i < book.pages) { var im = new Image(); im.src = pageUrl(i); }
+    if (book && i >= 0 && i < book.pages) { var im = new Image(); im.src = pageUrl(book, i); }
   }
   function formatCount(pages) {
     var first = pages[0] + 1, last = pages[pages.length - 1] + 1;
-    var base = (t('reader.page') || 'Página') + ' ' + (first === last ? first : first + '–' + last) + ' ' + (t('reader.of') || 'de') + ' ' + book.pages;
-    if (book.skippedPdfPages && book.skippedPdfPages.length) {
+    var base = t('reader.page') + ' ' + (first === last ? first : first + '–' + last) + ' ' + t('reader.of') + ' ' + book.pages;
+    if (book.skippedPdfPages) {
       var p1 = pdfPageFor(book, pages[0]), p2 = pdfPageFor(book, pages[pages.length - 1]);
-      var pdfLbl = t('reader.pdfPage') || 'PDF p.';
-      base += ' (' + pdfLbl + ' ' + (p1 === p2 ? p1 : p1 + '–' + p2) + ')';
+      base += ' (' + t('reader.pdfPage') + ' ' + (p1 === p2 ? p1 : p1 + '–' + p2) + ')';
     }
     return base;
   }
@@ -779,7 +407,7 @@
     img.classList.remove('ld');
     status.hidden = false;
     status.setAttribute('role', 'status');
-    status.innerHTML = '<span class="r-spinner" aria-hidden="true"></span><span>' + esc(t('reader.loading') || 'Cargando…') + '</span>';
+    status.innerHTML = '<span class="r-spinner" aria-hidden="true"></span><span>' + esc(t('reader.loading')) + '</span>';
     img.onload = function () {
       img.classList.add('ld');
       pageEl.classList.add('loaded');
@@ -788,18 +416,18 @@
       status.hidden = true;
     };
     img.onerror = function () {
-      var errTxt = t('reader.error') || 'No se pudo cargar esta página.';
+      var errTxt = t('reader.error');
       pageEl.classList.add('err');
       status.hidden = false;
       status.setAttribute('role', 'alert');
       status.innerHTML = '<span>' + esc(errTxt) + '</span>' +
-        '<button type="button" class="r-retry">' + esc(t('reader.retry') || 'Reintentar') + '</button>';
+        '<button type="button" class="r-retry">' + esc(t('reader.retry')) + '</button>';
       status.querySelector('.r-retry').addEventListener('click', function () {
         loadPageImage(pageEl, pageIdx, true);
       });
       if ($('liveStatus')) $('liveStatus').textContent = errTxt;
     };
-    img.src = pageUrl(pageIdx) + (bust ? '?r=' + Date.now() : '');
+    img.src = pageUrl(book, pageIdx) + (bust ? '?r=' + Date.now() : '');
     if (img.complete && img.naturalWidth) {
       img.classList.add('ld');
       pageEl.classList.add('loaded');
@@ -818,7 +446,7 @@
     wasSpread = pages.length === 2 || isSpread();
     rPages.className = 'reader-pages' + (pages.length === 2 ? ' spread' : '');
     rPages.innerHTML = pages.map(function (i) {
-      var pAlt = (book.title ? book.title + ' — ' : '') + (t('reader.page') || 'Página') + ' ' + (i + 1) + ' ' + (t('reader.of') || 'de') + ' ' + book.pages;
+      var pAlt = book.title + ' — ' + t('reader.page') + ' ' + (i + 1) + ' ' + t('reader.of') + ' ' + book.pages;
       return '<div class="r-page"><div class="r-page-status"></div>' +
         '<img width="' + PAGE_W + '" height="' + PAGE_H +
         '" alt="' + esc(pAlt) + '" draggable="false" decoding="async"></div>';
@@ -849,9 +477,9 @@
     cur = target;
     renderReader(dir);
   }
-  function openReader(idx, trigger, fromPopstate, startPage) {
-    if (!reader) return;
-    var nextBook = getBookData(idx, trigger);
+  // inHistory: deze stap staat al in de browsergeschiedenis (terug/vooruit of herladen)
+  function openReader(idx, startPage, inHistory) {
+    var nextBook = reader && getBookData(idx);
     if (!nextBook) return;
     book = nextBook;
     bookIdx = idx;
@@ -860,29 +488,24 @@
     if (openRaf) cancelAnimationFrame(openRaf);
     cur = Math.max(0, Math.min(book.pages - 1, startPage || 0));
     zoomed = false;
-    lastFocus = trigger || lastFocus;
+    lastFocus = book.el;
     reader.classList.remove('zoomed');
     $('readerTitle').textContent = book.title;
     $('readerTitle').setAttribute('lang', 'es');
-    $('readerKicker').innerHTML = esc((t('pubs.kicker') || 'Libro') + (book.year ? ' · ' + book.year : '')) +
-      (book.isbn ? ' · <span class="nw">ISBN ' + esc(book.isbn) + '</span>' : '');
-    var canDownload = (!HAS_SITE || SITE.bookDownloads) && book.pdf;
-    rPdf.hidden = !canDownload;
-    if (canDownload) {
-      var pdfHref = assetUrl(book.pdf);
-      var pdfName = book.pdf.split('/').pop();
-      var sizeText = book.pdfSize ? formatBytes(book.pdfSize) : '';
-      rPdf.href = pdfHref;
-      rPdf.setAttribute('download', pdfName);
-      var sizeEl = rPdf.querySelector('.r-pill-size');
-      if (sizeEl) sizeEl.textContent = sizeText ? ' · ' + sizeText : '';
+    $('readerKicker').innerHTML = esc(t('pubs.kicker') + (book.year ? ' · ' + book.year : '')) +
+      (book.isbn ? '<span class="reader-isbn"> · ISBN ' + esc(book.isbn) + '</span>' : '');
+    rPdf.hidden = !book.pdf;
+    if (book.pdf) {
+      rPdf.href = book.pdf;
+      rPdf.setAttribute('download', book.pdf.split('/').pop());
+      rPdf.querySelector('.r-pill-size').textContent = ' · ' + book.pdfSize;
     }
     reader.hidden = false;
     reader.removeAttribute('inert');
     behind().forEach(function (n) { if (n) n.setAttribute('inert', ''); });
     document.body.style.overflow = 'hidden';
     if (!IS_FILE && history.pushState) {
-      if (fromPopstate) {
+      if (inHistory) {
         pushedHistory = true;
       } else if (!pushedHistory) {
         try { history.pushState({ arReader: true, bookIdx: idx, page: cur }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
@@ -930,7 +553,7 @@
   window.addEventListener('popstate', function (e) {
     if (e.state && e.state.arReader && typeof e.state.bookIdx === 'number') {
       if (!book || bookIdx !== e.state.bookIdx || cur !== (e.state.page || 0)) {
-        openReader(e.state.bookIdx, null, true, e.state.page || 0);
+        openReader(e.state.bookIdx, e.state.page, true);
       }
       return;
     }
@@ -939,11 +562,11 @@
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.book-open');
-    if (!b || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+    if (!b || opensElsewhere(e)) return;
     var idx = parseInt(b.getAttribute('data-book'), 10);
-    if (getBookData(idx, b)) {
+    if (getBookData(idx)) {
       e.preventDefault();
-      openReader(idx, b, false, 0);
+      openReader(idx, 0, false);
     }
   });
 
@@ -953,14 +576,10 @@
     if (navigator.connection && navigator.connection.saveData) return;
     var b = e.target.closest && e.target.closest('.book-open');
     if (!b) return;
-    var pub = getBookData(parseInt(b.getAttribute('data-book'), 10), b);
-    if (!pub || !pub.folder || !pub.pages || warmed[pub.folder]) return;
+    var pub = getBookData(b.getAttribute('data-book'));
+    if (!pub || warmed[pub.folder]) return;
     warmed[pub.folder] = true;
-    var count = Math.min(3, pub.pages);
-    for (var i = 1; i <= count; i++) {
-      var im = new Image();
-      im.src = assetUrl('libros/' + pub.folder + '/' + (i < 10 ? '0' : '') + i + '.webp');
-    }
+    for (var i = 0; i < Math.min(3, pub.pages); i++) new Image().src = pageUrl(pub, i);
   }
   document.addEventListener('pointerover', warmBook, { passive: true });
   document.addEventListener('focusin', warmBook);
@@ -1065,15 +684,6 @@
     });
   }
 
-  // ── Taalknoppen (echte links, versterkt met voorkeur + positiebehoud) ──
-  document.querySelectorAll('.lang a[data-lang]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
-      e.preventDefault();
-      setLang(a.getAttribute('data-lang'));
-    });
-  });
-
   // ── Kopieerknoppen (platformspecifieke hulptekst als klembord niet beschikbaar is) ──
   function fallbackCopyKey() {
     if (window.matchMedia('(pointer: coarse)').matches) return 'contact.selectedTouch';
@@ -1085,7 +695,7 @@
     if (!b) return;
     var label = b.querySelector('span');
     var showFeedback = function (msgKey, isOk) {
-      var msg = t(msgKey) || (isOk ? 'Copiado' : 'Ctrl+C');
+      var msg = t(msgKey);
       if ($('liveStatus')) {
         $('liveStatus').textContent = msg;
         clearTimeout($('liveStatus')._t);
@@ -1095,7 +705,7 @@
       b.classList.toggle('ok', isOk);
       clearTimeout(b._t);
       b._t = setTimeout(function () {
-        if (label) label.textContent = t('contact.copy') || b.getAttribute('data-copy-label') || 'Copiar';
+        if (label) label.textContent = t('contact.copy');
         b.classList.remove('ok');
       }, 1800);
     };
@@ -1128,42 +738,45 @@
     pending = [];
   });
 
-  // ── Cv-wisselknop (echte links, met JS wisselt voorbeeld + knoppen direct) ──
-  if (CVS.es || CVS.en) {
-    if ($('hoja-de-vida')) $('hoja-de-vida').hidden = false;
-    if ($('cvBtn')) $('cvBtn').hidden = false;
-    if ($('footerCvItem')) $('footerCvItem').hidden = false;
-    if ($('cvSwitch')) {
-      $('cvSwitch').hidden = !(CVS.es && CVS.en);
-      $('cvSwitch').addEventListener('click', function (e) {
-        var a = e.target.closest('a[data-cv]');
-        if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
-        e.preventDefault();
-        cvPick = a.getAttribute('data-cv');
-        syncCv();
+  // ── Cv-keuze (echte links; met JavaScript wisselen voorbeeld, gegevens en knoppen direct) ──
+  // De cv-knop bovenaan blijft bij de taal van de pagina: het opschrift noemt die versie.
+  var cvSwitch = $('cvSwitch'), thumb = $('cvThumb'), thumbTimer = null;
+  function showThumb(ok) {
+    thumb.hidden = !ok;
+    thumb.previousElementSibling.hidden = ok; // getekend reservevoorbeeld
+    thumb.classList.remove('swap');
+  }
+  if (thumb) {
+    thumb.addEventListener('load', function () { showThumb(true); });
+    thumb.addEventListener('error', function () { showThumb(false); });
+    if (thumb.complete && thumb.naturalWidth) showThumb(true);
+  }
+  if (cvSwitch) {
+    cvSwitch.addEventListener('click', function (e) {
+      var a = e.target.closest('a[data-cv]');
+      if (!a || opensElsewhere(e)) return;
+      e.preventDefault();
+      cvSwitch.querySelectorAll('a[data-cv]').forEach(function (n) {
+        if (n === a) n.setAttribute('aria-current', 'true'); else n.removeAttribute('aria-current');
       });
-    }
-  } else if (HAS_SITE) {
-    if ($('hoja-de-vida')) $('hoja-de-vida').hidden = true;
-    if ($('cvBtn')) $('cvBtn').hidden = true;
-    if ($('footerCvItem')) $('footerCvItem').hidden = true;
+      ['cvDownload', 'cvView', 'cvDoc'].forEach(function (id) { $(id).href = a.href; });
+      $('cvDownload').setAttribute('download', a.getAttribute('data-file'));
+      $('cvMeta').innerHTML = a.getAttribute('data-meta').split('|').map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('');
+      // Voorbeeld: oude vervaagt, nieuwe komt in beeld zodra die geladen is
+      var src = a.getAttribute('data-thumb');
+      clearTimeout(thumbTimer);
+      if (thumb.getAttribute('src') === src) { thumb.classList.remove('swap'); return; }
+      thumb.classList.add('swap');
+      thumbTimer = setTimeout(function () {
+        thumb.loading = 'eager'; // nu gevraagd, dus niet wachten op scrollen
+        thumb.hidden = false;
+        thumb.src = src;
+      }, 200);
+    });
   }
 
-  // ── Start ──
-  root.lang = lang;
-  document.querySelectorAll('.lang a[data-lang]').forEach(function (a) {
-    if (a.getAttribute('data-lang') === lang) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  if (lang !== initialLang) {
-    applyStrings();
-    renderLists();
-  } else {
-    glueBlogArrow();
-    syncCv();
-    syncBlog();
-    syncWhatsApp();
-  }
+  // ── Voettekst: © loopt vanzelf mee met het jaar ──
+  if ($('year')) $('year').textContent = Math.max(Number($('year').textContent), new Date().getFullYear());
 
   // ── Scrollpositie herstellen na taalwissel (zelfde plek in hetzelfde onderdeel) ──
   // Pas nu de pagina compleet is, en vóór de reveal-animaties die van de positie afhangen.
@@ -1200,4 +813,6 @@
   update();
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('load', onScroll);
+  // Herladen met een open boek: weer openen op dezelfde pagina, zodat ook sluiten en "terug" blijven kloppen
+  if (!IS_FILE && history.state && history.state.arReader) openReader(history.state.bookIdx, history.state.page, true);
 })();
