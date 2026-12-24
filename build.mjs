@@ -67,8 +67,22 @@ const SITE_URL = (SITE.siteUrl || 'https://angieruizconsulting.com').replace(/\/
 
 // Tijdlijn: zoveel functies staan open, de oudere zitten achter een knop
 const VISIBLE_ROLES = 5;
-// Breedte waarop het portret bovenaan getoond wordt (telefoon, tablet, computer): zo kiest de browser de juiste foto
-const PORTRAIT_SIZES = '(max-width:600px) min(56vw,236px), (max-width:980px) min(38vw,360px), 470px';
+// Foto's: in deze breedtes staan ze klaar (naam-540w.webp enz., verhouding 3:4). Ze passen beeldpunt voor beeldpunt op de
+// stappen in styles.css: schermen op 100, 125, 150 en 200%, telefoons op 2x, 2,625x, 2,8125x en 3x.
+const PHOTO_WIDTHS = [480, 540, 630, 675, 720, 810, 960, 1080];
+// De browser kiest een bestand op grond van de getoonde breedte. Die komt rechtstreeks uit styles.css (--w), want klopt
+// de opgave niet met de opmaak, dan rekt hij een te klein bestand uit en wordt de foto wazig.
+function photoSizes(cls) {
+  const css = read('styles.css');
+  const width = (text) => (text.match(new RegExp(`\\.${cls}\\{--w:(\\d+px)\\}`)) || [])[1];
+  const steps = [...css.matchAll(/^@media \(max-width:(\d+)px\)\{(.*)\}$/gm)]
+    .map(([, max, rules]) => [Number(max), width(rules)]).filter(([, w]) => w).sort((x, y) => x[0] - y[0]);
+  const full = width(css.replace(/^@media.*$/gm, ''));
+  if (!full || !steps.length) throw new Error(`Geen fotobreedte (--w) gevonden voor .${cls} in styles.css`);
+  return [...steps.map(([max, w]) => `(max-width:${max}px) ${w}`), full].join(', ');
+}
+const PORTRAIT_SIZES = photoSizes('arch-media');
+const PROFILE_SIZES = photoSizes('frame-media');
 
 // ── 1. STRICTE VALIDATIE VAN ALLE BESTANDEN, REEKSEN EN VERTALINGEN ──
 const validationErrors = [];
@@ -86,14 +100,7 @@ for (const f of [
   'fonts/instrument-sans.woff2',
   'fonts/instrument-sans-italic.woff2',
   'fonts/OFL.txt',
-  'images/angie-retrato.jpg',
-  'images/angie-retrato-480.webp',
-  'images/angie-retrato-720.webp',
-  'images/angie-retrato-1080.webp',
-  'images/angie-auditorio.jpg',
-  'images/angie-auditorio-480.webp',
-  'images/angie-auditorio-720.webp',
-  'images/angie-auditorio-1080.webp',
+  ...['angie-retrato', 'angie-auditorio'].flatMap((n) => [`images/${n}.jpg`, ...PHOTO_WIDTHS.map((w) => `images/${n}-${w}w.webp`)]),
 ]) {
   requireFile(f, 'basisasset');
 }
@@ -384,6 +391,7 @@ function buildJsonLd(lang, t) {
 function buildPage(lang) {
   const base = lang === 'es' ? '' : '../';
   const a = (p) => `${base}${p}`;
+  const photoSet = (name) => PHOTO_WIDTHS.map((w) => `${a(`images/${name}-${w}w.webp`)} ${w}w`).join(', ');
   const t = (key) => {
     const text = translations[lang][key];
     if (text == null) throw new Error(`Onbekende vertaalsleutel in build.mjs: ${key}`);
@@ -633,7 +641,7 @@ ${buildJsonLd(lang, t)}
 <link rel="preload" href="${a('fonts/bodoni-moda-italic.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${a('fonts/instrument-sans.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" type="image/webp" fetchpriority="high"
-      imagesrcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w"
+      imagesrcset="${photoSet('angie-retrato')}"
       imagesizes="${PORTRAIT_SIZES}">
 
 <link rel="stylesheet" href="${a(`styles.css?v=${vCss}`)}">
@@ -720,7 +728,7 @@ ${buildJsonLd(lang, t)}
         <div class="arch-media" data-parallax=".07">
           <picture>
             <source type="image/webp" sizes="${PORTRAIT_SIZES}"
-                    srcset="${a('images/angie-retrato-480.webp')} 480w, ${a('images/angie-retrato-720.webp')} 720w, ${a('images/angie-retrato-1080.webp')} 1080w">
+                    srcset="${photoSet('angie-retrato')}">
             <img src="${a('images/angie-retrato.jpg')}" width="1080" height="1440" fetchpriority="high" decoding="async"
                  alt="${esc(t('hero.alt'))}">
           </picture>
@@ -743,8 +751,8 @@ ${buildJsonLd(lang, t)}
       <div class="frame">
         <div class="frame-media" data-parallax="-.06">
           <picture>
-            <source type="image/webp" sizes="(max-width:980px) min(100vw - 32px,440px), 38vw"
-                    srcset="${a('images/angie-auditorio-480.webp')} 480w, ${a('images/angie-auditorio-720.webp')} 720w, ${a('images/angie-auditorio-1080.webp')} 1080w">
+            <source type="image/webp" sizes="${PROFILE_SIZES}"
+                    srcset="${photoSet('angie-auditorio')}">
             <img src="${a('images/angie-auditorio.jpg')}" width="1080" height="1440" loading="lazy" decoding="async"
                  alt="${esc(t('profile.alt'))}">
           </picture>

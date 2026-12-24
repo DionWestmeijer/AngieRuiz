@@ -201,11 +201,16 @@
       checkReveals(vh, atEnd);
       checkCounters(vh);
 
+      // De foto's schuiven iets trager mee. Niet verder dan ze buiten hun kader uitsteken, anders blijft er een strook
+      // leeg, en alleen over hele beeldpunten: daartussenin tekent de browser een foto wazig.
+      var dpr = window.devicePixelRatio || 1;
       parallax.forEach(function (n) {
         var r = n.parentElement.getBoundingClientRect();
         if (r.bottom < -200 || r.top > vh + 200) return;
-        var c = r.top + r.height / 2 - vh / 2;
-        n.style.transform = 'translate3d(0,' + (-c * parseFloat(n.getAttribute('data-parallax'))).toFixed(1) + 'px,0)';
+        var move = (vh / 2 - r.top - r.height / 2) * parseFloat(n.getAttribute('data-parallax'));
+        var most = -n.offsetTop - 1, least = r.height - n.offsetHeight + most + 2;
+        move = Math.round(Math.max(least, Math.min(most, move)) * dpr) / dpr;
+        n.style.transform = 'translate3d(0,' + move.toFixed(3) + 'px,0)';
       });
 
       if (words.length && stmtBox) {
