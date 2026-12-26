@@ -35,6 +35,11 @@ if (outArg) {
     console.error(`FOUT: --out moet een map binnen het project zijn die met "dist" begint (bv. --out=dist), niet "${outArg.slice(6)}".`);
     process.exit(1);
   }
+  const current = fs.lstatSync(OUT_DIR, { throwIfNoEntry: false });
+  if (current && !current.isDirectory()) {
+    console.error(`FOUT: "${relOut}" bestaat al en is geen map. Kies een andere naam, want --out zou het wissen.`);
+    process.exit(1);
+  }
 }
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -86,11 +91,21 @@ const PROFILE_SIZES = photoSizes('frame-media');
 
 // ── 1. STRICTE VALIDATIE VAN ALLE BESTANDEN, REEKSEN EN VERTALINGEN ──
 const validationErrors = [];
+// De bestanden die de site gebruikt. Alleen deze gaan mee naar de publicatiemap, en buildHeaders() maakt er de bewaarregels van.
+const siteFiles = new Set();
+// Beginbytes per soort bestand: een leeg of verwisseld bestand valt zo op vóór het online staat
+const SIGNATURES = { '.webp': /^RIFF....WEBP/s, '.jpg': /^\xff\xd8\xff/, '.png': /^\x89PNG/, '.pdf': /^%PDF-/, '.woff2': /^wOF2/ };
 function requireFile(rel, ctx) {
-  if (!exists(rel)) validationErrors.push(`Ontbrekend bestand (${ctx}): ${rel}`);
+  if (!exists(rel)) { validationErrors.push(`Ontbrekend bestand (${ctx}): ${rel}`); return; }
+  siteFiles.add(rel);
+  const start = fs.readFileSync(path.join(ROOT, rel)).subarray(0, 12).toString('latin1');
+  const signature = SIGNATURES[path.extname(rel).toLowerCase()];
+  if (!start || (signature && !signature.test(start))) validationErrors.push(`Leeg of verkeerd soort bestand (${ctx}): ${rel}`);
 }
 
 for (const f of [
+  'styles.css',
+  'app.js',
   'favicon.svg',
   'favicon.ico',
   'apple-touch-icon.png',
@@ -119,6 +134,11 @@ for (const l of ['en', 'nl']) {
   const extra = keys.filter((k) => !baseKeys.includes(k));
   if (missing.length) validationErrors.push(`Taal ${l} mist sleutels: ${missing.join(', ')}`);
   if (extra.length) validationErrors.push(`Taal ${l} heeft extra sleutels: ${extra.join(', ')}`);
+}
+// Een lege tekst mag alleen bij een voor- of achtervoegsel en bij de taalaanduiding van de boeken (in het Spaans overbodig)
+for (const l of LANGS) {
+  const empty = Object.entries(translations[l] || {}).filter(([k, v]) => !/(Prefix|Suffix|\.langNote)$/.test(k) && !String(v ?? '').trim());
+  if (empty.length) validationErrors.push(`Lege tekst (${l}): ${empty.map(([k]) => k).join(', ')}`);
 }
 
 // Controleer dat elke tekst in de lijsten in alle drie de talen is ingevuld
@@ -159,6 +179,10 @@ for (const [idx, pub] of publications.entries()) {
       if (actual !== pub.pages) {
         validationErrors.push(`Map libros/${pub.folder} bevat ${actual} WebP-bestanden, maar translations.js vermeldt ${pub.pages}.`);
       }
+    }
+    const skipped = new Set(pub.skippedPdfPages || []);
+    if (pub.officialPages !== pub.pages + skipped.size || [...skipped].some((p) => !(p >= 1 && p <= pub.officialPages))) {
+      validationErrors.push(`Boek ${pub.folder}: officialPages (${pub.officialPages}) is niet pages (${pub.pages}) plus skippedPdfPages (${skipped.size}).`);
     }
   }
 }
@@ -260,7 +284,8 @@ const HEAD_INIT_SCRIPT = oneLine(String.raw`
     var bot=/bot|crawl|spider|slurp|preview|facebookexternalhit|inspectiontool|googleother/i.test(navigator.userAgent.replace(/cubot/ig,''));
     if(bot)r.setAttribute('data-bot','');
     // Taal: 1) ?lang= (alleen dit bezoek, overige parameters blijven), 2) eerder gekozen taal, 3) browsertaal.
-    // De laatste twee gelden alleen op / en niet voor zoekmachines of bij klikken binnen de site.
+    // De laatste twee gelden alleen op / en niet voor zoekmachines, bij klikken binnen de site of bij de terugknop:
+    // wie na een taalwissel teruggaat, wil de Spaanse pagina zien.
     if(location.protocol!=='file:'){
       var b=r.getAttribute('data-base')||'',sp=null,q=null;
       try{sp=new URLSearchParams(location.search);q=sp.get('lang');}catch(e){}
@@ -270,7 +295,7 @@ const HEAD_INIT_SCRIPT = oneLine(String.raw`
         location.replace(u+location.hash);
       };
       if(q==='es'||q==='en'||q==='nl'){if(q!==r.lang)go(q);}
-      else if(r.lang==='es'&&!bot&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)){
+      else if(r.lang==='es'&&!bot&&!(performance.navigation&&performance.navigation.type===2)&&(!document.referrer||document.referrer.indexOf(location.origin)!==0)){
         if(sl==='en'||sl==='nl'){go(sl);}
         else if(!sl){
           var ls=navigator.languages&&navigator.languages.length?navigator.languages:(navigator.language?[navigator.language]:[]),pick='';
@@ -307,7 +332,7 @@ const ERR_INIT_SCRIPT = oneLine(String.raw`
     var T=${JSON.stringify(errorTexts)}[l];
     addEventListener('DOMContentLoaded',function(){
       var home=document.getElementById('homeLink');
-      document.title=T[0]+' · ${SITE.authorName}';
+      document.title=T[0]+${JSON.stringify(` · ${SITE.authorName}`)};
       document.querySelector('h1').innerHTML=T[1];
       [].forEach.call(document.querySelectorAll('p[lang]'),function(p){
         if(p.lang==='es'){p.lang=l;p.textContent=T[2];}else p.hidden=true;
@@ -545,8 +570,10 @@ function buildPage(lang) {
     })
     .join('');
 
+  // Een titel tussen aanhalingstekens is Spaans, ook in de Engelse en Nederlandse zin: voorleessoftware moet dat weten
+  const quoted = (html) => (lang === 'es' ? html : html.replace(/“([^”]+)”/g, '“<span lang="es">$1</span>”'));
   const pubNotesHtml = publicationNotes
-    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${txt(n.title)}</strong> <span>${txt(n.meta)}</span></li>`)
+    .map((n, i) => `<li class="reveal" style="--i:${i}"><strong>${quoted(txt(n.title))}</strong> <span>${txt(n.meta)}</span></li>`)
     .join('');
 
   const degreesHtml = education
@@ -850,10 +877,10 @@ ${casesHtml}
         <p class="label reveal">${esc(t('cv.label'))}</p>
         <h2 class="section-title reveal" id="cvTitle">${t('cv.title')}</h2>
         <p class="section-intro reveal">${say('cv.desc')}</p>
-        <div class="cv-switch reveal" id="cvSwitch" role="group" aria-label="${esc(t('cv.version'))}"${hasBothCvs ? '' : ' hidden'}>
+        ${hasBothCvs ? `<div class="cv-switch reveal" id="cvSwitch" role="group" aria-label="${esc(t('cv.version'))}">
           ${cvOption('es', cvEs, 'Español')}
           ${cvOption('en', cvEn, 'English')}
-        </div>
+        </div>` : ''}
         <ul class="cv-meta reveal" id="cvMeta">${cvMeta(activeCv).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
         <div class="cv-actions reveal">
           <a class="btn btn-solid" id="cvDownload" href="${hasCv ? esc(activeCv.url) : '#'}" download="${esc(activeCv.file)}">
@@ -1138,7 +1165,13 @@ function buildHeaders() {
   // Beide cv's verwijzen naar elkaar, zodat Google de versie in de taal van de zoeker toont
   const cvs = [['es', SITE.cvUrl], ['en', SITE.cvEnUrl]].filter(([, file]) => file);
   const cvLink = cvs.map(([l, file]) => `<${SITE_URL}/${file}>; rel="alternate"; hreflang="${l}"`).join(', ');
-  const cvRules = cvs.length > 1 ? cvs.map(([, file]) => `/${file}\n  Link: ${cvLink}\n`).join('') : '';
+
+  const rule = (file, ...lines) => `/${file}\n${lines.map((line) => `  ${line}\n`).join('')}`;
+  const keep = (seconds, extra = '') => `Cache-Control: public, max-age=${seconds}${extra}`;
+  const DAY = 86400;
+  const filesIn = (dir) => [...siteFiles].filter((file) => file.startsWith(`${dir}/`)).sort();
+  const books = filesIn('libros').filter((file) => file.split('/').length === 2)
+    .concat([...new Set(filesIn('libros').filter((file) => file.split('/').length > 2).map((file) => `${path.posix.dirname(file)}/*`))]);
 
   return `# Instellingen voor Cloudflare (Workers Static Assets): beveiliging en hoe lang browsers bestanden bewaren.
 # Dit bestand wordt automatisch bijgewerkt door build.mjs (incl. CSP-hashes).
@@ -1153,37 +1186,24 @@ function buildHeaders() {
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
 # Content-Language is voor Bing (en DuckDuckGo) het belangrijkste taalsignaal; Google gebruikt hreflang.
 ${LANGS.map((l) => `/${l === 'es' ? '' : `${l}/`}\n  Cache-Control: public, max-age=0, must-revalidate\n  Content-Language: ${l}\n`).join('')}
-# CSS en JS worden geladen met ?v=<hash> via build.mjs: 30 dagen veilig te bewaren.
-/styles.css
-  Cache-Control: public, max-age=2592000
-/app.js
-  Cache-Control: public, max-age=2592000
+# Tijdens een publicatie antwoorden de oude en de nieuwe versie ongeveer een minuut door elkaar. Wie precies dan komt,
+# mag daar niets blijvends aan overhouden. Vandaar de volgende twee keuzes.
+# 1. CSS en JS (met ?v=<hash> in de pagina) kort bewaren: de browser kan bij een nieuwe hash nog het oude bestand krijgen.
+#    Na een minuut controleert hij dat op de achtergrond; de pagina wacht daar niet op.
+${['styles.css', 'app.js'].map((file) => rule(file, keep(60, `, stale-while-revalidate=${7 * DAY}`))).join('')}
+# 2. Verder een regel per bestand en geen /images/*. Een sterretje geldt ook voor "niet gevonden", en dan onthoudt een
+#    browser een week lang dat een nieuwe foto niet bestaat.
 
 # Lettertypen: een jaar bewaren. Een ander uiterlijk = een nieuwe bestandsnaam.
-/fonts/*
-  Cache-Control: public, max-age=31536000, immutable
-
+${filesIn('fonts').filter((file) => file.endsWith('.woff2')).map((file) => rule(file, keep(365 * DAY, ', immutable'))).join('')}
 # Boekpagina's en PDF's: 30 dagen. Nieuwe versie = nieuwe bestands- of mapnaam.
-/libros/*
-  Cache-Control: public, max-age=2592000
-
-# Foto's: een week. Vervang je een foto en moet die direct zichtbaar zijn, geef hem dan een nieuwe naam.
-/images/*
-  Cache-Control: public, max-age=604800
-
+${books.map((file) => rule(file, keep(30 * DAY))).join('')}
+# Foto's en pictogrammen: een week. Vervang je een foto en moet die direct zichtbaar zijn, geef hem dan een nieuwe naam.
+${[...filesIn('images'), 'favicon.ico', 'favicon.svg', 'apple-touch-icon.png'].map((file) => rule(file, keep(7 * DAY))).join('')}
 # Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
-/docs/*
-  Cache-Control: public, max-age=86400
-${cvRules}
+${filesIn('docs').map((file) => rule(file, keep(DAY), ...(cvs.length > 1 && cvs.some(([, cv]) => cv === file) ? [`Link: ${cvLink}`] : []))).join('')}
 # Contactbestand: met dit type opent een telefoon het direct als nieuw contact.
-${LANGS.map((l) => `/${vcardPath(l)}\n  Content-Type: text/vcard; charset=utf-8\n`).join('')}
-/favicon.ico
-  Cache-Control: public, max-age=604800
-/favicon.svg
-  Cache-Control: public, max-age=604800
-/apple-touch-icon.png
-  Cache-Control: public, max-age=604800
-`;
+${LANGS.map((l) => rule(vcardPath(l), 'Content-Type: text/vcard; charset=utf-8', keep(DAY))).join('')}`;
 }
 
 function buildRedirects() {
@@ -1210,6 +1230,14 @@ const generated = {
   _redirects: buildRedirects(),
 };
 
+// Cloudflare leest hooguit 100 regels van hooguit 2000 tekens uit _headers. Wat daarboven komt, telt niet mee.
+const headerLines = generated._headers.split('\n').filter((line) => line && !line.startsWith('#'));
+const headerRules = headerLines.filter((line) => line.startsWith('/')).length;
+if (headerRules > 100 || headerLines.some((line) => line.length > 2000)) {
+  console.error(`BUILD AFGEBROKEN — _headers past niet binnen de grenzen van Cloudflare (${headerRules} van hooguit 100 regels, langste regel hooguit 2000 tekens).`);
+  process.exit(1);
+}
+
 // Elke interne verwijzing in de gemaakte pagina's moet kloppen: bestand aanwezig, #anker aanwezig, id uniek.
 const brokenLinks = [];
 for (const [rel, html] of Object.entries(generated).filter(([name]) => name.endsWith('.html'))) {
@@ -1220,7 +1248,8 @@ for (const [rel, html] of Object.entries(generated).filter(([name]) => name.ends
       if (!ids.includes(value)) brokenLinks.push(`${rel}: ${attr} verwijst naar onbekend id "${value}"`);
       continue;
     }
-    const urls = attr.endsWith('srcset') ? value.split(',').map((part) => part.trim().split(/\s+/)[0]) : [value];
+    const plain = value.replace(/&amp;/g, '&');
+    const urls = attr.endsWith('srcset') ? plain.split(',').map((part) => part.trim().split(/\s+/)[0]) : [plain];
     for (const url of urls) {
       if (/^(https?|mailto|tel):/.test(url)) continue;
       const [file, anchor] = url.split('#');
@@ -1228,8 +1257,12 @@ for (const [rel, html] of Object.entries(generated).filter(([name]) => name.ends
       if (!file) continue;
       const target = path.posix.join(file.startsWith('/') ? '' : path.posix.dirname(rel), file.split('?')[0]);
       const page = target.endsWith('/') || target === '.' ? path.posix.join(target, 'index.html') : target;
-      if (!generated[page.replace(/^\//, '')] && !exists(page)) brokenLinks.push(`${rel}: ${url} bestaat niet`);
+      if (!generated[page.replace(/^\//, '')] && !siteFiles.has(page.replace(/^\//, ''))) brokenLinks.push(`${rel}: ${url} bestaat niet`);
     }
+  }
+  // Een vergeten veld in translations.js: "undefined" in de tekst, een knop zonder naam of een contactlink zonder adres
+  for (const [odd] of html.matchAll(/>\s*(?:undefined|null|NaN)\b|="(?:undefined|null|NaN)"|\s(?:aria-label|title|href|src)="\s*"|href="(?:mailto|tel):"|wa\.me\/\?/g)) {
+    brokenLinks.push(`${rel}: leeg of ontbrekend gegeven bij ${odd.trim()}`);
   }
 }
 if (brokenLinks.length) {
@@ -1257,26 +1290,15 @@ if (CHECK_ONLY) {
   process.exit(0);
 }
 
-// Bij --out=<dir>: schone publicatiemap zonder build.mjs, translations.js, README of .git
+// Bij --out=<dir>: schone publicatiemap met alleen wat de site gebruikt. Een oud cv in docs/ of een boek-pdf
+// waarvan het downloaden uit staat, komt zo niet ongemerkt online.
 if (OUT_DIR !== ROOT) {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const copyFile = (rel) => {
+  for (const rel of siteFiles) {
     const dest = path.join(OUT_DIR, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(ROOT, rel), dest);
-  };
-  const copyDir = (rel) => {
-    fs.cpSync(path.join(ROOT, rel), path.join(OUT_DIR, rel), {
-      recursive: true,
-      filter: (src) => path.basename(src) !== '.DS_Store',
-    });
-  };
-  for (const f of ['styles.css', 'app.js', 'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'robots.txt']) {
-    copyFile(f);
-  }
-  for (const d of ['fonts', 'images', 'docs', 'libros']) {
-    copyDir(d);
   }
 }
 

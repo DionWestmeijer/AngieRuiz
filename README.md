@@ -29,7 +29,7 @@ node build.mjs --out=dist
 ## Goed om te weten
 
 - **Zoekmachines** krijgen precies dezelfde inhoud als bezoekers, maar worden niet op browsertaal doorgestuurd en zien geen animaties: ze scrollen niet, dus alles moet meteen zichtbaar zijn. Het startscript in `build.mjs` herkent ze.
-- **Adressen**: elke taal heeft één vast adres (`/`, `/en/` en `/nl/`). `_redirects` stuurt varianten zoals `/en` en `/index.html` daar blijvend naartoe. `_headers` regelt de beveiliging, de taal per pagina en hoe lang browsers bestanden bewaren.
+- **Adressen**: elke taal heeft één vast adres (`/`, `/en/` en `/nl/`). `_redirects` stuurt varianten zoals `/en` en `/index.html` daar blijvend naartoe. `_headers` regelt de beveiliging, de taal per pagina en hoe lang browsers bestanden bewaren. Dat laatste staat er per bestand, zodat een browser nooit onthoudt dat een nieuw bestand niet bestaat.
 - **Lettertypen** in `fonts/` bevatten alleen wat de site gebruikt: West-Europese tekens, Bodoni Moda in gewicht 400–500 en Instrument Sans in 400–700 (beide cursief alleen in 400). Een ander gewicht of schrift vraagt een nieuw bestand. Geef dat een nieuwe naam, want browsers bewaren lettertypen een jaar.
 - **Nog in te vullen** in `translations.js`: `cvlacUrl` (adres van het CvLAC-profiel) en `license` bij de opleiding Economista (nummer van de matrícula profesional). Zolang een veld leeg is, zien bezoekers er niets van; ingevuld verschijnt het vanzelf. Het blok met praktijkvoorbeelden (`cases`) verschijnt zodra elk project een `result` heeft.
 - **Tijdlijn**: de vijf nieuwste functies staan open, de rest zit achter een knop. Het aantal staat in `build.mjs` (`VISIBLE_ROLES`).
@@ -43,4 +43,4 @@ node build.mjs --check && node build.mjs --out=dist
 npx wrangler deploy
 ```
 
-GitHub Actions (`.github/workflows/check.yml`) controleert bij elke push alleen of de build klopt; via GitHub wordt niets gepubliceerd.
+GitHub Actions (`.github/workflows/check.yml`) controleert bij elke push naar `main` en elk pull request alleen of de build klopt; via GitHub wordt niets gepubliceerd.

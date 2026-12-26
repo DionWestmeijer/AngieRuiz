@@ -48,7 +48,7 @@ const SITE = {
   // Vierkante pasfoto die meegaat met de knop "Guardar contacto" (.vcf, gemaakt door build.mjs)
   contactPhoto: "images/angie-contacto.jpg",
 
-  // Pad of URL naar haar cv als PDF, bv. "docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf".
+  // Pad naar haar cv als PDF in dit project, bv. "docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf".
   // Leeg laten = de cv-knoppen en -sectie worden niet getoond.
   cvUrl: "docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf",
 
@@ -57,7 +57,8 @@ const SITE = {
   cvThumb: "docs/hoja-de-vida-p1.webp",
   cvPages: 4,
 
-  // Engelse versie van het cv (leeg laten = alleen de Spaanse versie, zonder keuzeknop)
+  // Engelse versie van het cv (leeg laten = alleen de Spaanse versie, zonder keuzeknop; pas dan ook
+  // de teksten aan die twee talen noemen: "hero.cv" in het Nederlands en "cv.desc" in alle talen)
   cvEnUrl: "docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf",
   cvEnThumb: "docs/cv-english-p1.webp",
   cvEnPages: 4,
@@ -207,7 +208,7 @@ const translations = {
     "contact.copyPhone":"Copiar número de teléfono",
     "contact.whatsapp": "WhatsApp",
     "contact.openWhatsapp": "Escribir por WhatsApp",
-    "contact.waText":   "Hola Angie, vi tu portafolio profesional y me gustaría conversar contigo.",
+    "contact.waText":   "Hola, Angie. Vi tu portafolio profesional y me gustaría conversar contigo.",
     "contact.open":     "Abrir",
     "contact.write":    "Escribir un correo",
     "contact.save":     "Guardar contacto",
@@ -555,7 +556,7 @@ const expertise = [
       en: "Applied research, statistical and econometric analysis, and academic publishing.",
       nl: "Toegepast onderzoek, statistische en econometrische analyse en academische publicaties."
     },
-    tags: { es: "STATA · EViews · Access", en: "STATA · EViews · Access", nl: "STATA · EViews · Access" }
+    tags: { es: "Stata · EViews · Access", en: "Stata · EViews · Access", nl: "Stata · EViews · Access" }
   },
   {
     icon: "marketing",
@@ -720,7 +721,7 @@ const experience = [
     org: "Fundación Educativa La Oriental",
     place: "Malambo",
     text: {
-      es: "Formación técnica en Auxiliar Administrativo y Auxiliar Contable: comercio internacional, emprendimiento, micro y macroeconomía, mercadeo y ventas.",
+      es: "Formación técnica en Auxiliar Administrativo y Auxiliar Contable: comercio internacional, emprendimiento, micro- y macroeconomía, mercadeo y ventas.",
       en: "Technical training for administrative and accounting assistant programs: international trade, entrepreneurship, micro- and macroeconomics, marketing and sales.",
       nl: "Technisch beroepsonderwijs voor administratief en boekhoudkundig medewerkers: internationale handel, ondernemerschap, micro- en macro-economie, marketing en verkoop."
     }
@@ -832,7 +833,7 @@ const publications = [
     summary: {
       es: "Analiza cómo la innovación abierta y social impulsan el turismo deportivo y los emprendimientos turísticos rurales en el Caribe colombiano.",
       en: "Explores how open and social innovation support sports tourism and rural tourism entrepreneurship in the Colombian Caribbean.",
-      nl: "Onderzoekt hoe open en sociale innovatie sporttoerisme en plattelandstoerisme in het Caribische deel van Colombia ondersteunen."
+      nl: "Onderzoekt hoe open en sociale innovatie sporttoerisme en ondernemerschap in het plattelandstoerisme ondersteunen in het Caribische deel van Colombia."
     },
     year: "2026",
     publisher: "Sello Editorial CUL",

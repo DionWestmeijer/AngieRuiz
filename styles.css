@@ -235,12 +235,13 @@ p{margin:0}
   .mobile-nav a{font-size:clamp(1.35rem,6vh,2.1rem);line-height:1.3}
 }
 
-/* Zonder JavaScript: basisnavigatie direct bruikbaar op smalle schermen */
+/* Zonder JavaScript: geen knoppen die dan niets doen, en de navigatie direct bruikbaar op smalle schermen */
+.no-js .theme-btn,.no-js .pill[data-copy]{display:none}
 @media (max-width:76.25em){
   .no-js .site-header{position:sticky;background:var(--paper);box-shadow:0 1px 0 var(--line)}
   .no-js .header-inner{height:auto;flex-wrap:wrap;padding-block:10px;row-gap:6px}
   .no-js .nav{display:flex;flex-wrap:wrap;gap:4px 16px;width:100%;order:3}
-  .no-js .menu-btn,.no-js .theme-btn{display:none}
+  .no-js .menu-btn{display:none}
   .no-js .hero{padding-top:clamp(24px,5vw,64px)}
 }
 
@@ -568,7 +569,7 @@ p{margin:0}
 /* ── Boekenlezer ───────────────────────────────────────── */
 .reader{
   position:fixed;inset:0;z-index:120;display:grid;
-  grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(128px,1fr) auto;grid-template-columns:minmax(0,1fr);overflow-y:auto; /* sterk ingezoomd: de lezer schuift */
   background:var(--reader-bg);color:var(--reader-ink);color-scheme:dark; /* altijd donker: ook schuifbalk en scrollbalken */
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;
@@ -609,6 +610,7 @@ p{margin:0}
 .r-pill svg{width:15px;height:15px;flex:none}
 .r-pill-size{opacity:.84;font-variant-numeric:tabular-nums}
 .reader :focus-visible{outline-color:var(--band-accent)}
+.reader-stage:focus-visible{outline-offset:-3px;border-radius:0}
 .reader-stage{
   position:relative;min-height:0;display:flex;align-items:center;justify-content:center;
   padding:6px clamp(64px,7vw,104px);overflow:hidden;touch-action:pan-y pinch-zoom;
@@ -671,7 +673,8 @@ p{margin:0}
   .reader-bottom .r-btn{grid-row:1/3}
   .reader-range{grid-area:1/2;width:100%;min-height:30px}
   .reader-count{grid-area:2/2;min-width:0;text-align:center}
-  .reader-isbn,.r-pill .r-pill-verb{display:none}
+  .reader-isbn{display:none}
+  .r-pill-verb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} /* voorgelezen blijft het "PDF downloaden" */
   .r-pill{padding:0 11px;gap:5px;font-size:.7rem}
   /* Boektitel mag op smalle schermen over twee regels lopen in plaats van na één woord af te kappen */
   .reader-title{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:1rem}
@@ -1024,6 +1027,7 @@ p{margin:0}
   .nav a::after,.label::before,.timeline-rail{forced-color-adjust:none;background:CanvasText}
   .lang a[aria-current],.cv-switch a[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText}
   .hero-badge,.book-cover,.cv-tag,.reader-tap{border:1px solid}
+  .stat-num [data-now]{color:CanvasText}
   .stat-num [data-now]::after{content:none}
 }
 
@@ -1037,7 +1041,7 @@ p{margin:0}
   html{font-size:9.6pt} /* alle maten zijn in rem: zo krijgen alinea's, lijsten en koppen op papier dezelfde schaal */
   body{font-size:1rem;line-height:1.38}
   body::before,.skip,.progress,.site-header,.mobile-nav,.hero-actions,.c-actions,.contact-actions,.arch-outline,.site-footer,.reader,.book-cta,.cv,.quick,.t-more-row{display:none!important}
-  .reveal,.reveal-clip,.frame,.load-in,.line-inner,.arch,.hero-badge,.statement-text .w,.t-dot{opacity:1!important;transform:none!important;clip-path:none!important;animation:none!important;color:inherit!important}
+  .reveal,.reveal-clip,.t-more .t-item,.frame,.load-in,.line-inner,.arch,.hero-badge,.statement-text .w,.t-dot{opacity:1!important;transform:none!important;clip-path:none!important;animation:none!important;color:inherit!important}
   .arch-media,.frame-media{inset:0!important;width:auto!important;height:auto!important;transform:none!important}
   .arch-media img,.frame-media img{transform:none!important;animation:none!important}
   .timeline-fill{transform:none!important}
@@ -1080,4 +1084,19 @@ p{margin:0}
   .contact-grid,.contact{break-inside:avoid}
   .t-item,.case,.degree,.book,.area,.c-item,.courses li,.pub-notes li,.stats,.profile-langs{break-inside:avoid}
   .section-title,h2,h3{break-after:avoid}
+  /* Safari rekent op papier met de breedte van het venster, knipt regels in een raster doormidden en laat koppen los
+     onderaan staan. Daarom daar vaste maten en gewone blokken. Alleen Safari kent deze lettersoort en leest dit deel. */
+  @supports (font:-apple-system-body){
+    :root{--step-2:1.62rem;--step-3:3.3rem;--step-4:5.3rem;--gutter:40px}
+    .profile,.section-head,.timeline{display:block}
+    .section-head .section-intro{margin-top:6pt}
+    .t-item + .t-item{margin-top:10pt}
+    .areas-grid,.books,.pub-notes,.degrees,.edu-extra,.edu-more{break-inside:avoid}
+    .career{break-before:page}
+    p{orphans:2;widows:2}
+    .statement-text{font-size:2.6rem}
+    .degree-years{font-size:1.98rem}
+    .book-title{font-size:1.3rem}
+    .book-cover::before{background:rgb(0 0 0 / .2)} /* een doorschijnend verloop wordt hier zwart */
+  }
 }

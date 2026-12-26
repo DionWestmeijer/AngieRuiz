@@ -1,4 +1,4 @@
-# Controleert bij elke push en pull request of media, teksten en links kloppen, de
+# Controleert bij elke push naar main en elk pull request of media, teksten en links kloppen, de
 # gegenereerde bestanden actueel zijn en de publicatiebuild slaagt. Er wordt hier niets
 # gepubliceerd: de site staat alleen op Cloudflare (zie README).
 name: Check build

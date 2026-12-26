@@ -288,7 +288,10 @@
     // Zelfde breekpunt als in styles.css (76.25em = 1220px bij standaardlettergrootte):
     // schaalt mee met de lettergrootte die de bezoeker in de browser heeft ingesteld.
     var navMq = window.matchMedia('(max-width: 76.25em)');
-    window.addEventListener('resize', function () { if (!navMq.matches && menuOpen()) setMenu(false); onScroll(); });
+    var closeWhenWide = function () { if (!navMq.matches && menuOpen()) setMenu(false); };
+    window.addEventListener('resize', function () { closeWhenWide(); onScroll(); });
+    // Safari en Firefox melden 'resize' soms vóór navMq is bijgewerkt (tablet draaien): daarom telt ook de melding van navMq zelf
+    if (navMq.addEventListener) navMq.addEventListener('change', closeWhenWide);
   }
 
   // ── Licht/donker ──
@@ -343,20 +346,30 @@
   }
   if (darkMq.addEventListener) darkMq.addEventListener('change', syncThemeUi);
   new MutationObserver(syncThemeUi).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  // Met 'terug' komt een pagina soms uit het geheugen van de browser: dan geldt wat de bezoeker intussen heeft gekozen
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    var saved;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (err) { return; }
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+    else root.removeAttribute('data-theme');
+  });
 
   // ── Boekenlezer (boekgegevens staan als data-attributen op .book-open) ──
   var reader = $('reader'), rStage = $('readerStage'), rPages = $('readerPages');
   var rRange = $('readerRange'), rCount = $('readerCount'), rZoom = $('readerZoom'), rPdf = $('readerPdf');
   var PAGE_W = 1100, PAGE_H = 1556, ASPECT = PAGE_W / PAGE_H;
-  var book = null, bookIdx = -1, cur = 0, zoomed = false, lastFocus = null, wasSpread = null, pushedHistory = false;
-  var rangeTimer = null, closeTimer = null, backTimer = null, openRaf = 0;
+  var book = null, bookIdx = -1, cur = 0, zoomed = false, lastFocus = null, bookTop = 0, wasSpread = null, pushedHistory = false;
+  var rangeTimer = null, closeTimer = null, backTimer = null, hintTimer = null, openRaf = 0;
   var behind = function () { return [$('inicio'), header, quick, document.querySelector('footer'), $('mobileNav'), document.querySelector('.skip')]; };
 
   function getBookData(idx) {
     var el = document.querySelector('.book-open[data-book="' + idx + '"]');
     var pages = el ? parseInt(el.getAttribute('data-pages'), 10) : 0;
     var folder = el && el.getAttribute('data-folder');
-    if (!folder || !pages) return null;
+    if (!folder || !pages || !reader) return null;
+    // Zonder styles.css (haperende verbinding) staat de lezer onderaan de pagina: dan opent de link gewoon de pdf
+    if (getComputedStyle(reader).position !== 'fixed') return null;
     var skipped = el.getAttribute('data-skipped-pages');
     var pdfSize = el.getAttribute('data-pdf-size') || '';
     return {
@@ -401,7 +414,7 @@
     var cs = getComputedStyle(rStage);
     var w = rStage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var h = rStage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    var ph = Math.max(120, Math.min(h, w / ASPECT));
+    var ph = Math.max(100, Math.min(h, w / ASPECT));
     return ph * ASPECT;
   }
   function sizePages() {
@@ -419,7 +432,7 @@
     var w = rStage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var h = rStage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     var k = rPages.children.length || 1;
-    var ph = Math.max(120, Math.min(h, w / (k * ASPECT)));
+    var ph = Math.max(100, Math.min(h, w / (k * ASPECT)));
     rPages.style.setProperty('--ph', ph.toFixed(1) + 'px');
     rPages.style.setProperty('--pw', (ph * ASPECT).toFixed(1) + 'px');
   }
@@ -439,6 +452,10 @@
   function syncReaderUi(silent) {
     if (!rZoom) return;
     rZoom.setAttribute('aria-pressed', String(zoomed));
+    // Vergroot schuift de pagina in haar eigen vlak: dan moet dat vlak ook met de Tab-toets te bereiken zijn
+    [['tabindex', '0'], ['role', 'group'], ['aria-labelledby', 'readerCount']].forEach(function (a) {
+      if (zoomed) rStage.setAttribute(a[0], a[1]); else rStage.removeAttribute(a[0]);
+    });
     var zl = t(zoomed ? 'reader.fit' : 'reader.zoom');
     if (zl) { rZoom.setAttribute('aria-label', zl); rZoom.setAttribute('title', zl); }
     if (!book) return;
@@ -475,9 +492,9 @@
       status.innerHTML = '<span>' + esc(errTxt) + '</span>' +
         '<button type="button" class="r-retry">' + esc(t('reader.retry')) + '</button>';
       status.querySelector('.r-retry').addEventListener('click', function () {
+        moveFocus($('readerClose')); // deze knop verdwijnt zo
         loadPageImage(pageEl, pageIdx, true);
       });
-      if ($('liveStatus')) $('liveStatus').textContent = errTxt;
     };
     img.src = pageUrl(book, pageIdx) + (bust ? '?r=' + Date.now() : '');
     if (img.complete && img.naturalWidth) {
@@ -516,8 +533,8 @@
       rPages.appendChild(pageEl);
       loadPageImage(pageEl, i, false);
     });
+    syncReaderUi(false); // eerst de teller: die bepaalt hoeveel hoogte er voor de bladzijde overblijft
     sizePages();
-    syncReaderUi(false);
     syncHistoryState();
     if (zoomed) { rStage.scrollTop = 0; rStage.scrollLeft = 0; }
     if (dir && !reduce && rPages.animate) {
@@ -543,20 +560,28 @@
   // Sluiten zet één stap terug in de geschiedenis en die komt pas even later aan (popstate). Opent iemand juist dan
   // een boek, dan krijgt dat zijn eigen stap na aankomst; anders zou de late stap terug het meteen weer sluiten.
   var backAt = 0;
+  // Zolang de lezer open is, laat de browser de pagina erachter staan. Anders springt hij bij het sluiten naar het
+  // onderdeel dat nog in het adres staat (#publicaciones), weg van het boek.
+  function keepPlace(on) { try { history.scrollRestoration = on ? 'manual' : 'auto'; } catch (e) {} }
   function pushReader() {
-    try { history.pushState({ arReader: true, bookIdx: bookIdx, page: cur }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
+    keepPlace(true);
+    try { history.pushState({ arReader: true, bookIdx: bookIdx, page: cur }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; keepPlace(false); }
   }
   function openReader(idx, startPage, inHistory) {
     var nextBook = reader && getBookData(idx);
     if (!nextBook) return;
     book = nextBook;
     bookIdx = idx;
+    if (menuOpen()) setMenu(false); // met 'vooruit' kan de lezer over een open menu heen komen
     clearTimeout(closeTimer);
     clearTimeout(backTimer);
     if (openRaf) cancelAnimationFrame(openRaf);
     cur = Math.max(0, Math.min(book.pages - 1, startPage || 0));
     zoomed = false;
     lastFocus = book.el;
+    // Hoogte van het boek in beeld: daar komt het na het sluiten weer. Staat het buiten beeld ('vooruit', herladen), dan bovenaan.
+    var box = lastFocus.getBoundingClientRect();
+    bookTop = box.bottom > 0 && box.top < window.innerHeight ? box.top : 120;
     reader.classList.remove('zoomed');
     $('readerTitle').textContent = book.title;
     $('readerTitle').setAttribute('lang', 'es');
@@ -582,6 +607,9 @@
       }
     }
     renderReader(0);
+    // De tikaanwijzing verdwijnt met een animatie; bij "minder beweging" doet deze klok dat
+    clearTimeout(hintTimer);
+    if (reduce) hintTimer = setTimeout(function () { reader.classList.add('tapped'); }, 5000);
     openRaf = requestAnimationFrame(function () {
       openRaf = 0;
       if (!book) return;
@@ -597,6 +625,7 @@
     clearTimeout(rangeTimer);
     clearTimeout(closeTimer);
     clearTimeout(backTimer);
+    clearTimeout(hintTimer);
     if (openRaf) { cancelAnimationFrame(openRaf); openRaf = 0; }
     book = null;
     bookIdx = -1;
@@ -620,7 +649,7 @@
   }
 
   window.addEventListener('popstate', function (e) {
-    var late = backAt && book && !pushedHistory;
+    var ownStep = backAt, late = ownStep && book && !pushedHistory;
     backAt = 0;
     if (late) { pushReader(); return; }
     if (e.state && e.state.arReader && typeof e.state.bookIdx === 'number') {
@@ -629,7 +658,16 @@
       }
       return;
     }
+    if (!book && !ownStep) return;
     if (book) closeReader(true);
+    // De browser rondt de stap terug pas hierna af. Zet het boek dan weer op zijn plek, met de focus erop.
+    setTimeout(function () {
+      if (book) return;
+      keepPlace(false);
+      var top = Math.min(bookTop, window.innerHeight - 120); // het scherm kan intussen gedraaid zijn
+      window.scrollBy({ top: lastFocus.getBoundingClientRect().top - top, behavior: 'instant' });
+      if (document.activeElement === document.body) moveFocus(lastFocus);
+    }, 0);
   });
 
   document.addEventListener('click', function (e) {

@@ -6,7 +6,7 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-v2NQhVDPyXnUEoj54aRJol7w+kbdsNq0vB54D7EIZfw=' 'sha256-JWZpNmR4WFyUCKvJPxE76iWiQ1T3B34b2oTJ3TCBUoA='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-dmVqljv/NXxOVK8PzZzb8FnaHfEzzPHbT2kP0eiHsUo=' 'sha256-hcGbC8yqQleSwsQndsi6hexH89DMB7pRKQehEuL0djc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'self'
 
 # HTML altijd controleren op nieuwe versies, zodat updates en cache-busting direct aankomen.
 # Content-Language is voor Bing (en DuckDuckGo) het belangrijkste taalsignaal; Google gebruikt hreflang.
@@ -20,43 +20,113 @@
   Cache-Control: public, max-age=0, must-revalidate
   Content-Language: nl
 
-# CSS en JS worden geladen met ?v=<hash> via build.mjs: 30 dagen veilig te bewaren.
+# Tijdens een publicatie antwoorden de oude en de nieuwe versie ongeveer een minuut door elkaar. Wie precies dan komt,
+# mag daar niets blijvends aan overhouden. Vandaar de volgende twee keuzes.
+# 1. CSS en JS (met ?v=<hash> in de pagina) kort bewaren: de browser kan bij een nieuwe hash nog het oude bestand krijgen.
+#    Na een minuut controleert hij dat op de achtergrond; de pagina wacht daar niet op.
 /styles.css
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=60, stale-while-revalidate=604800
 /app.js
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=60, stale-while-revalidate=604800
+
+# 2. Verder een regel per bestand en geen /images/*. Een sterretje geldt ook voor "niet gevonden", en dan onthoudt een
+#    browser een week lang dat een nieuwe foto niet bestaat.
 
 # Lettertypen: een jaar bewaren. Een ander uiterlijk = een nieuwe bestandsnaam.
-/fonts/*
+/fonts/bodoni-moda-italic.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/bodoni-moda.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/instrument-sans-italic.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/instrument-sans.woff2
   Cache-Control: public, max-age=31536000, immutable
 
 # Boekpagina's en PDF's: 30 dagen. Nieuwe versie = nieuwe bestands- of mapnaam.
-/libros/*
+/libros/costos-produccion-textil-salud.pdf
+  Cache-Control: public, max-age=2592000
+/libros/estrategias-bienestar-educativo-2026.pdf
+  Cache-Control: public, max-age=2592000
+/libros/sinergias-innovacion-abierta-2026.pdf
+  Cache-Control: public, max-age=2592000
+/libros/costos/*
+  Cache-Control: public, max-age=2592000
+/libros/estrategias-2026/*
+  Cache-Control: public, max-age=2592000
+/libros/sinergias-2026/*
   Cache-Control: public, max-age=2592000
 
-# Foto's: een week. Vervang je een foto en moet die direct zichtbaar zijn, geef hem dan een nieuwe naam.
-/images/*
+# Foto's en pictogrammen: een week. Vervang je een foto en moet die direct zichtbaar zijn, geef hem dan een nieuwe naam.
+/images/angie-auditorio-1080w.webp
   Cache-Control: public, max-age=604800
-
-# Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
-/docs/*
-  Cache-Control: public, max-age=86400
-/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf
-  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
-/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf
-  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
-
-# Contactbestand: met dit type opent een telefoon het direct als nieuw contact.
-/docs/Angie-Paola-Ruiz-Tapias.vcf
-  Content-Type: text/vcard; charset=utf-8
-/docs/Angie-Paola-Ruiz-Tapias-en.vcf
-  Content-Type: text/vcard; charset=utf-8
-/docs/Angie-Paola-Ruiz-Tapias-nl.vcf
-  Content-Type: text/vcard; charset=utf-8
-
+/images/angie-auditorio-480w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-540w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-630w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-675w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-720w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-810w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio-960w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-auditorio.jpg
+  Cache-Control: public, max-age=604800
+/images/angie-contacto.jpg
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-1080w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-480w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-540w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-630w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-675w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-720w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-810w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato-960w.webp
+  Cache-Control: public, max-age=604800
+/images/angie-retrato.jpg
+  Cache-Control: public, max-age=604800
+/images/og-image-en.jpg
+  Cache-Control: public, max-age=604800
+/images/og-image-nl.jpg
+  Cache-Control: public, max-age=604800
+/images/og-image.jpg
+  Cache-Control: public, max-age=604800
 /favicon.ico
   Cache-Control: public, max-age=604800
 /favicon.svg
   Cache-Control: public, max-age=604800
 /apple-touch-icon.png
   Cache-Control: public, max-age=604800
+
+# Cv's: een dag, zodat een bijgewerkt cv snel bij iedereen staat.
+/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf
+  Cache-Control: public, max-age=86400
+  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
+/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf
+  Cache-Control: public, max-age=86400
+  Link: <https://angieruizconsulting.com/docs/Hoja-de-vida-Angie-Paola-Ruiz-Tapias.pdf>; rel="alternate"; hreflang="es", <https://angieruizconsulting.com/docs/CV-Angie-Paola-Ruiz-Tapias-English.pdf>; rel="alternate"; hreflang="en"
+/docs/cv-english-p1.webp
+  Cache-Control: public, max-age=86400
+/docs/hoja-de-vida-p1.webp
+  Cache-Control: public, max-age=86400
+
+# Contactbestand: met dit type opent een telefoon het direct als nieuw contact.
+/docs/Angie-Paola-Ruiz-Tapias.vcf
+  Content-Type: text/vcard; charset=utf-8
+  Cache-Control: public, max-age=86400
+/docs/Angie-Paola-Ruiz-Tapias-en.vcf
+  Content-Type: text/vcard; charset=utf-8
+  Cache-Control: public, max-age=86400
+/docs/Angie-Paola-Ruiz-Tapias-nl.vcf
+  Content-Type: text/vcard; charset=utf-8
+  Cache-Control: public, max-age=86400
